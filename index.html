@@ -226,6 +226,12 @@ table.t th:first-child,table.t td:first-child{text-align:left}
 <div class="set"><label for="m-box">Kästchengröße</label><div style="display:flex;align-items:center;gap:12px"><input id="m-box" type="range" min="120" max="460" step="10" style="flex:1;accent-color:var(--red);padding:0;background:none;border:0"><span id="m-boxv" class="mute" style="width:4.5em;text-align:right"></span></div><span class="h">Bei mehreren Zeichen werden die Kästchen bei Bedarf kleiner, damit alle nebeneinander passen.</span></div>
 <div class="set"><label for="m-grid">Hilfsmuster im Kästchen</label><div style="display:flex;align-items:center;gap:12px"><select id="m-grid" style="flex:1"></select><div id="m-gridprev" style="width:64px;height:64px;border:2px solid var(--line);border-radius:10px;background:var(--bg) no-repeat center/100% 100%;flex:none"></div></div></div>
 <div class="set"><label for="m-pen">Strichstärke</label><div style="display:flex;align-items:center;gap:12px"><input id="m-pen" type="range" min="2" max="14" step="1" style="flex:1;accent-color:var(--red);padding:0;background:none;border:0"><svg id="m-penprev" width="90" height="36" viewBox="0 0 90 36"><path d="M8 26 C 30 6, 55 30, 82 10" fill="none" stroke="var(--red)" stroke-linecap="round"/></svg></div></div>
+<h3>Synchronisieren</h3>
+<p class="mute" style="font-size:14px;margin:0">Gleicht deinen Fortschritt über ein privates GitHub-Repository zwischen iPhone und iPad ab. Einstellungen wie Kästchengröße bleiben pro Gerät.</p>
+<div id="sy-off"><div class="set"><label for="sy-repo">Repository</label><input id="sy-repo" placeholder="aadrianTschab/hanzi-daten" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+<div class="set"><label for="sy-tok">Zugangsschlüssel (Token)</label><input id="sy-tok" type="password" placeholder="github_pat_…" autocapitalize="off" autocorrect="off" spellcheck="false"><span class="h">Bleibt nur auf diesem Gerät gespeichert und ist nicht Teil der Sicherung.</span></div>
+<div class="btns"><button class="btn" id="sy-con">Verbinden</button></div></div>
+<div id="sy-on" style="display:none"><p id="sy-st" style="margin:8px 0;font-size:15px"></p><div class="btns"><button class="btn" id="sy-now">Jetzt synchronisieren</button><button class="btn2" id="sy-dis">Trennen</button></div></div>
 <h3>Sicherung</h3>
 <p class="mute" style="font-size:14px;margin:0">Dein Fortschritt liegt nur auf diesem Gerät. Lade ab und zu eine Sicherung herunter, z. B. in die Dateien-App.</p>
 <div class="btns"><button class="btn" id="m-exp">Sicherung herunterladen</button><button class="btn2" id="m-imp">Sicherung laden</button><input type="file" id="m-file" accept="application/json,.json" hidden></div>
@@ -251,7 +257,7 @@ const ask=(txt)=>new Promise(res=>{$('dlg-t').textContent=txt;$('dlg').classList
 const DATA=JSON.parse($('deck').textContent);
 const NOTES=DATA.notes, BASE=DATA.cards, DECKS=DATA.decks;
 const KEY='hanzi-trainer-v1';
-let S={v:1,cards:{},log:[],edits:{},mist:{},intro:{day:0,n:0,notes:[]},set:{newPerDay:20,ret:0.9,write:true,help:true,pen:5,penOnly:false,box:300,grid:'mi'}};
+let S={v:1,cards:{},log:[],logDel:[],edits:{},mist:{},intro:{day:0,n:0,notes:[]},set:{newPerDay:20,ret:0.9,write:true,help:true,pen:5,penOnly:false,box:300,grid:'mi'}};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1){S={...S,...s,set:{...S.set,...(s.set||{})}}}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Speichern fehlgeschlagen – bitte Sicherung herunterladen.')}};
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
@@ -275,9 +281,9 @@ const sSh=(s,g)=>s*Math.exp(W[17]*(g-3+W[18]));
 const ivlOf=s=>Math.min(36500,Math.max(1,Math.round(s/F*(Math.pow(S.set.ret,1/DECAY)-1))));
 const LEARN=[1,10],RELEARN=[10];
 
-const card=i=>Object.assign({},BASE[i],S.cards[i]||{});
-const note=i=>Object.assign({},NOTES[i],S.edits[i]||{});
-const put=(i,c)=>{S.cards[i]={st:c.st,s:c.s,d:c.d,last:c.last,due:c.due,dueTs:c.dueTs,step:c.step,lapses:c.lapses}};
+const card=i=>{const o=S.cards[i];return Object.assign({},BASE[i],o&&!o._base?o:{})};
+const note=i=>{const e=S.edits[i];return Object.assign({},NOTES[i],e&&!e._del?e:{})};
+const put=(i,c)=>{S.cards[i]={st:c.st,s:c.s,d:c.d,last:c.last,due:c.due,dueTs:c.dueTs,step:c.step,lapses:c.lapses,u:Date.now()};dirty()};
 const dueTsOf=c=>c.dueTs!=null?c.dueTs:(c.due!=null&&c.due<=today()?0:dayStart(c.due||today()));
 
 function outcomes(c){
@@ -482,8 +488,8 @@ function renderWrite(){
   const myI=cur.i;
   Promise.all(chars.map(ch=>charData(ch).catch(()=>null))).then(ds=>{
     if(!cur||cur.i!==myI)return;cur.data=ds;
-    if(ds.some(d=>!d))$('s-lvl').textContent='Strichdaten teilweise nicht verfügbar (offline?) – du kannst trotzdem schreiben und vergleichst dann selbst.';
-    if(lvl===0)ds.forEach((d,k)=>{if(d)$('ol'+k).innerHTML=outlineSvg(d,S0,'ols')});
+    if(ds.some(d=>!d)&&$('s-lvl'))$('s-lvl').textContent='Strichdaten teilweise nicht verfügbar (offline?) – du kannst trotzdem schreiben und vergleichst dann selbst.';
+    if(lvl===0)ds.forEach((d,k)=>{if(d&&$('ol'+k))$('ol'+k).innerHTML=outlineSvg(d,S0,'ols')});
   });
   $('s-undoS').onclick=()=>{const k=cur.strokes[lastBox].length?lastBox:cur.strokes.findLastIndex(s=>s.length);if(k>=0){cur.strokes[k].pop();redraw(k)}};
   $('s-clear').onclick=()=>{cur.strokes.forEach((s,k)=>{s.length=0;redraw(k)})};
@@ -493,7 +499,7 @@ function renderWrite(){
     if(!cur.strokes.some(s=>s.length))return toast('Erst schreiben, dann prüfen');
     cur.check=chars.map((ch,k)=>cur.data[k]?checkChar(cur.strokes[k],cur.data[k],S0):null);
     cur.mist=cur.check.reduce((a,r)=>a+(r?r.issues.length:0),0);
-    cur.check.forEach((r,k)=>{if(r){const ch=chars[k];S.mist[ch]=S.mist[ch]||[0,0];S.mist[ch][0]+=r.issues.length;S.mist[ch][1]++}});
+    cur.check.forEach((r,k)=>{if(r){const ch=chars[k];S.mist[ch]=S.mist[ch]||[0,0];S.mist[ch][0]+=r.issues.length;S.mist[ch][1]++;S.mist[ch][2]=Date.now()}});
     save();renderAnswer(suggest());
   };
 }
@@ -537,14 +543,14 @@ function answer(g,o){
 }
 $('s-undo').onclick=()=>{
   const u=Q&&Q.undo;if(!u)return;
-  if(u.prev)S.cards[u.i]=u.prev;else delete S.cards[u.i];
-  S.intro=u.intro;S.log.pop();save();
+  S.cards[u.i]=u.prev?{...u.prev,u:Date.now()}:{_base:1,u:Date.now()};
+  S.intro=u.intro;const gone=S.log.pop();if(gone)S.logDel.push(gone[0]+'|'+gone[1]+'|'+gone[2]);save();dirty();
   if(cur){if(BASE[cur.i]&&card(cur.i).st==='new')Q.nw.unshift(cur.i);else if(card(cur.i).st==='review')Q.rev.unshift(cur.i)}
   Q.undo=null;
   const c=card(u.i),nn=note(c.n);cur={i:u.i,c,n:nn,shownAt:Date.now(),mist:0,hint:false,gave:false,writers:[]};
   updCnt();if(c.dir===0)renderWrite();else renderRead();
 };
-function quit(){document.body.classList.remove('studying');cur=null;show('home')}
+function quit(){document.body.classList.remove('studying');cur=null;show('home');sync(true)}
 $('s-quit').onclick=quit;
 
 // ---------- Übersicht ----------
@@ -605,8 +611,8 @@ function openNote(i,edit){
   <p class="mute" style="font-size:13px">${logs.length} Wiederholungen insgesamt</p>
   <div class="btns"><button class="btn2" id="n-edit">Bearbeiten</button>${S.edits[i]?'<button class="btn2" id="n-rev">Änderungen verwerfen</button>':''}</div>`;
   $('sheet').classList.add('op');
-  if(edit){$('e-cancel').onclick=()=>openNote(i);$('e-save').onclick=()=>{const ex=[[ $('e-ex0').value.trim(),$('e-ex1').value.trim(),$('e-ex2').value.trim()],...(NOTES[i].ex||[]).slice(1)];S.edits[i]={hz:$('e-hz').value.trim()||NOTES[i].hz,py:$('e-py').value.trim(),de:$('e-de').value.trim(),ex,tip:$('e-tip').value.split('\n').map(s=>s.trim()).filter(Boolean)};save();toast('Gespeichert');openNote(i);drawBrowse()}}
-  else{$('n-x').onclick=closeSheet;$('n-edit').onclick=()=>openNote(i,true);if($('n-rev'))$('n-rev').onclick=()=>{delete S.edits[i];save();openNote(i);drawBrowse()}}
+  if(edit){$('e-cancel').onclick=()=>openNote(i);$('e-save').onclick=()=>{const ex=[[ $('e-ex0').value.trim(),$('e-ex1').value.trim(),$('e-ex2').value.trim()],...(NOTES[i].ex||[]).slice(1)];S.edits[i]={u:Date.now(),hz:$('e-hz').value.trim()||NOTES[i].hz,py:$('e-py').value.trim(),de:$('e-de').value.trim(),ex,tip:$('e-tip').value.split('\n').map(s=>s.trim()).filter(Boolean)};save();toast('Gespeichert');dirty();openNote(i);drawBrowse()}}
+  else{$('n-x').onclick=closeSheet;$('n-edit').onclick=()=>openNote(i,true);if($('n-rev'))$('n-rev').onclick=()=>{S.edits[i]={_del:1,u:Date.now()};save();dirty();openNote(i);drawBrowse()}}
 }
 const closeSheet=()=>$('sheet').classList.remove('op');
 $('sheet').onclick=e=>{if(e.target.id==='sheet')closeSheet()};
@@ -666,6 +672,7 @@ function drawStats(){
 
 // ---------- Mehr ----------
 function drawMore(){
+  drawSync();
   $('m-new').value=S.set.newPerDay;
   $('m-ret').innerHTML=[0.8,0.85,0.87,0.9,0.92,0.95,0.97].map(r=>`<option value="${r}" ${r===S.set.ret?'selected':''}>${Math.round(r*100)} %</option>`).join('');
   $('m-write').checked=S.set.write;$('m-help').checked=S.set.help;$('m-penonly').checked=S.set.penOnly;$('m-box').value=S.set.box;$('m-boxv').textContent=S.set.box+' px';$('m-grid').innerHTML=Object.entries(GRIDS).map(([k,v])=>`<option value="${k}" ${k===S.set.grid?'selected':''}>${v[0]}</option>`).join('');$('m-gridprev').style.backgroundImage=gridBg();$('m-pen').value=S.set.pen;$('m-penprev').querySelector('path').setAttribute('stroke-width',S.set.pen);
@@ -682,12 +689,79 @@ $('m-pen').oninput=e=>{S.set.pen=+e.target.value;$('m-penprev').querySelector('p
 $('m-exp').onclick=()=>{const b=new Blob([JSON.stringify(S)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);const d=new Date();a.download=`hanzi-trainer-sicherung-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;document.body.appendChild(a);a.click();a.remove();toast('Sicherung erstellt')};
 $('m-imp').onclick=()=>$('m-file').click();
 $('m-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const s=JSON.parse(await f.text());if(s.v!==1||!s.cards)throw 0;if(!await ask('Sicherung laden? Der aktuelle Fortschritt in der App wird ersetzt.'))return;S={...S,...s};save();drawMore();toast('Sicherung geladen')}catch(x){toast('Datei ist keine gültige Sicherung')}e.target.value=''};
-$('m-reset').onclick=async()=>{if(!await ask('Wirklich den gesamten Fortschritt in der App löschen? Der Stand aus Anki bleibt erhalten.'))return;S={...S,cards:{},log:[],mist:{},intro:{day:0,n:0,notes:[]}};save();drawMore();toast('Zurückgesetzt')};
+$('m-reset').onclick=async()=>{if(!await ask('Wirklich den gesamten Fortschritt in der App löschen? Der Stand aus Anki bleibt erhalten.'))return;const now=Date.now();const c={};for(const k in S.cards)c[k]={_base:1,u:now};S={...S,cards:c,logDel:[...S.logDel,...S.log.map(l=>l[0]+'|'+l[1]+'|'+l[2])],log:[],mist:{},intro:{day:0,n:0,notes:[]}};save();dirty();drawMore();toast('Zurückgesetzt')};
+
+// ---------- Synchronisation über GitHub ----------
+const SKEY='hanzi-trainer-sync';
+let SY={};try{SY=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
+const saveSY=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}};
+let syncing=false,dirtyT=null;
+function dirty(){SY.dirty=true;saveSY();clearTimeout(dirtyT);if(SY.tok)dirtyT=setTimeout(()=>sync(true),60000)}
+const b64e=str=>{const b=new TextEncoder().encode(str);let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)};
+const b64d=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+const ghUrl=()=>`https://api.github.com/repos/${SY.repo}/contents/fortschritt.json`;
+const ghH=()=>({Authorization:'Bearer '+SY.tok,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
+async function ghGet(){
+  const r=await fetch(ghUrl()+'?t='+Date.now(),{headers:ghH(),cache:'no-store'});
+  if(r.status===404){const rr=await fetch(`https://api.github.com/repos/${SY.repo}`,{headers:ghH()});if(!rr.ok)throw new Error(rr.status===404?'Repository nicht gefunden oder Token ohne Zugriff':'GitHub-Fehler '+rr.status);return {data:null,sha:null}}
+  if(!r.ok)throw new Error(r.status===401?'Token ungültig oder abgelaufen':r.status===403?'Token hat keine Berechtigung':'GitHub-Fehler '+r.status);
+  const j=await r.json();let txt;
+  if(j.encoding==='base64'&&j.content)txt=b64d(j.content);
+  else{const rr=await fetch(ghUrl()+'?t='+Date.now(),{headers:{...ghH(),Accept:'application/vnd.github.raw+json'},cache:'no-store'});txt=await rr.text()}
+  return {data:JSON.parse(txt),sha:j.sha};
+}
+async function ghPut(obj,sha){
+  const body={message:'Fortschritt '+new Date().toISOString().slice(0,16).replace('T',' '),content:b64e(JSON.stringify(obj))};if(sha)body.sha=sha;
+  const r=await fetch(ghUrl(),{method:'PUT',headers:{...ghH(),'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.status===409||r.status===422)return null;
+  if(!r.ok)throw new Error(r.status===403||r.status===404?'Token darf nicht schreiben (Contents: Read and write fehlt?)':'GitHub-Fehler '+r.status);
+  return (await r.json()).content.sha;
+}
+const syncPart=()=>({v:1,cards:S.cards,log:S.log,logDel:S.logDel,edits:S.edits,mist:S.mist,intro:S.intro});
+function mergeIn(R){
+  if(!R)return;
+  const newer=(a,b)=>((b&&b.u)||0)>((a&&a.u)||0)?b:a;
+  for(const k in R.cards||{})S.cards[k]=newer(S.cards[k],R.cards[k]);
+  for(const k in R.edits||{})S.edits[k]=newer(S.edits[k],R.edits[k]);
+  const del=new Set([...(S.logDel||[]),...(R.logDel||[])]);S.logDel=[...del];
+  const seen=new Set(),log=[];
+  for(const l of [...S.log,...(R.log||[])]){const key=l[0]+'|'+l[1]+'|'+l[2];if(seen.has(key)||del.has(key))continue;seen.add(key);log.push(l)}
+  log.sort((a,b)=>a[1]-b[1]);S.log=log;
+  for(const ch in R.mist||{}){const a=S.mist[ch],b=R.mist[ch];S.mist[ch]=!a?b:((b[2]||0)>(a[2]||0)?b:a)}
+  const ri=R.intro;if(ri&&ri.day===S.intro.day){S.intro={day:ri.day,n:Math.max(ri.n,S.intro.n),notes:[...new Set([...S.intro.notes,...ri.notes])]}}else if(ri&&ri.day>S.intro.day)S.intro=ri;
+}
+async function sync(quiet){
+  if(!SY.tok||!SY.repo||syncing)return;
+  if(quiet&&cur)return; // nicht mitten in einer Karte
+  syncing=true;setSyncSt('Synchronisiere …');
+  try{
+    for(let tries=0;tries<3;tries++){
+      const {data,sha}=await ghGet();
+      mergeIn(data);save();
+      const ns=await ghPut(syncPart(),sha);
+      if(ns){SY.sha=ns;SY.last=Date.now();SY.dirty=false;SY.err='';saveSY();break}
+      if(tries===2)throw new Error('Konflikt – bitte nochmal versuchen');
+    }
+    if(!quiet)toast('Synchronisiert ✓');
+    if($('v-home').style.display!=='none')drawHome();
+  }catch(e){SY.err=e.message||'Keine Verbindung';saveSY();if(!quiet)toast(SY.err)}
+  syncing=false;drawSync();
+}
+function setSyncSt(t){const el=$('sy-st');if(el)el.textContent=t}
+function drawSync(){
+  const on=!!(SY.tok&&SY.repo);$('sy-off').style.display=on?'none':'';$('sy-on').style.display=on?'':'none';
+  if(!on){$('sy-repo').value=SY.repo||'aadrianTschab/hanzi-daten';return}
+  setSyncSt(syncing?'Synchronisiere …':SY.err?'⚠ '+SY.err:SY.last?`Verbunden mit ${SY.repo} · zuletzt ${new Date(SY.last).toLocaleString('de-AT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`:'Verbunden, noch nicht synchronisiert');
+}
+$('sy-con').onclick=async()=>{const repo=$('sy-repo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,''),tok=$('sy-tok').value.trim();if(!/^[\w.-]+\/[\w.-]+$/.test(repo))return toast('Repository als Name/Repo angeben');if(!tok)return toast('Token fehlt');SY={repo,tok};saveSY();$('sy-tok').value='';drawSync();await sync(false)};
+$('sy-now').onclick=()=>sync(false);
+$('sy-dis').onclick=async()=>{if(!await ask('Synchronisation auf diesem Gerät trennen? Der Token wird hier gelöscht, dein Fortschritt bleibt erhalten.'))return;SY={};saveSY();drawSync()};
 
 // ---------- Navigation ----------
 function show(v){['home','study','browse','stats','more'].forEach(x=>$('v-'+x).style.display=x===v?'block':'none');document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='home')drawHome();if(v==='browse')drawBrowse();if(v==='stats')drawStats();if(v==='more')drawMore();window.scrollTo(0,0)}
 document.querySelector('nav.tabs').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!cur&&$('v-home').style.display!=='none')drawHome()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(SY.dirty)sync(true)}else{if(!cur&&$('v-home').style.display!=='none')drawHome();sync(true)}});
+setTimeout(()=>sync(true),800);
 show('home');
 }
 </script>
