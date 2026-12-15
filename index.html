@@ -116,9 +116,12 @@ body.studying nav.tabs{display:none}
 .ans .de{text-align:center;font-size:18px;margin-bottom:6px}
 .strokes{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px 0}
 .strokes div{border:1px solid var(--line);border-radius:8px;cursor:pointer}
-.ex{background:var(--card);border-radius:12px;padding:12px 14px;margin:10px 0}
-.ex .z{font-size:20px}.ex .p{color:var(--mute);font-size:14px}.ex .d{font-size:15px}
-.tip{border-left:4px solid var(--red);padding:6px 12px;margin:10px 0;background:var(--tint);border-radius:0 10px 10px 0;font-size:15px}
+.ex{background:var(--card);border-radius:12px;padding:14px 16px;margin:12px 0}
+.ex .z{font-size:clamp(24px,6.5vw,30px);line-height:1.4}.ex .p{color:var(--mute);font-size:17px;margin-top:2px}.ex .d{font-size:17px;margin-top:4px}
+.ex mark{background:none;color:var(--red);font-weight:700;border-bottom:3px solid var(--red)}
+.ex .p mark{border-bottom-width:2px}
+.tip{border:2px solid var(--red);padding:10px 14px 12px;margin:14px 0;background:var(--tint);border-radius:12px;font-size:17px;line-height:1.45;font-weight:600}
+.tip::before{content:'语法 · Grammatik';display:block;font-size:12px;font-weight:700;color:var(--red);letter-spacing:.02em;margin-bottom:4px}
 .tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:8px 0}
 .tag{font-size:12px;font-weight:600;border-radius:6px;padding:2px 8px;background:var(--card);color:var(--mute)}
 .rate{position:sticky;bottom:0;background:var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;border-top:1px solid var(--line);margin-top:14px}
@@ -215,8 +218,10 @@ table.t th:first-child,table.t td:first-child{text-align:left}
 <h2>Einstellungen</h2>
 <div class="set"><label for="m-new">Neue Karten pro Tag</label><input id="m-new" type="number" min="0" max="200" inputmode="numeric"><span class="h">Wie in Anki. Beide Richtungen einer neuen Vokabel kommen an verschiedenen Tagen.</span></div>
 <div class="set"><label for="m-ret">Gewünschte Behaltensquote (FSRS)</label><select id="m-ret"></select><span class="h">90 % ist der Anki-Standard. Höher = mehr Wiederholungen.</span></div>
-<div class="sw"><span><b>Auf der Karte schreiben</b><br><span class="mute" style="font-size:13px">Bei „Deutsch → Chinesisch“ schreibst du jedes Zeichen mit dem Finger.</span></span><input type="checkbox" id="m-write"></div>
+<div class="sw"><span><b>Auf der Karte schreiben</b><br><span class="mute" style="font-size:13px">Bei „Deutsch → Chinesisch“ schreibst du jedes Zeichen direkt auf der Karte.</span></span><input type="checkbox" id="m-write"></div>
 <div class="sw"><span><b>Umriss beim ersten Lernen</b><br><span class="mute" style="font-size:13px">Neue Zeichen zeigen beim ersten Mal den Umriss. Danach schreibst du immer frei.</span></span><input type="checkbox" id="m-help"></div>
+<div class="sw"><span><b>Nur Apple Pencil</b><br><span class="mute" style="font-size:13px">Ein: nur der Stift schreibt, die Hand darf aufliegen. Aus: Finger und Stift.</span></span><input type="checkbox" id="m-penonly"></div>
+<div class="set"><label for="m-pen">Strichstärke</label><div style="display:flex;align-items:center;gap:12px"><input id="m-pen" type="range" min="2" max="14" step="1" style="flex:1;accent-color:var(--red);padding:0;background:none;border:0"><svg id="m-penprev" width="90" height="36" viewBox="0 0 90 36"><path d="M8 26 C 30 6, 55 30, 82 10" fill="none" stroke="var(--red)" stroke-linecap="round"/></svg></div></div>
 <h3>Sicherung</h3>
 <p class="mute" style="font-size:14px;margin:0">Dein Fortschritt liegt nur auf diesem Gerät. Lade ab und zu eine Sicherung herunter, z. B. in die Dateien-App.</p>
 <div class="btns"><button class="btn" id="m-exp">Sicherung herunterladen</button><button class="btn2" id="m-imp">Sicherung laden</button><input type="file" id="m-file" accept="application/json,.json" hidden></div>
@@ -242,7 +247,7 @@ const ask=(txt)=>new Promise(res=>{$('dlg-t').textContent=txt;$('dlg').classList
 const DATA=JSON.parse($('deck').textContent);
 const NOTES=DATA.notes, BASE=DATA.cards, DECKS=DATA.decks;
 const KEY='hanzi-trainer-v1';
-let S={v:1,cards:{},log:[],edits:{},mist:{},intro:{day:0,n:0,notes:[]},set:{newPerDay:20,ret:0.9,write:true,help:true}};
+let S={v:1,cards:{},log:[],edits:{},mist:{},intro:{day:0,n:0,notes:[]},set:{newPerDay:20,ret:0.9,write:true,help:true,pen:5,penOnly:false}};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1){S={...S,...s,set:{...S.set,...(s.set||{})}}}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Speichern fehlgeschlagen – bitte Sicherung herunterladen.')}};
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
@@ -355,6 +360,23 @@ const GRID=`url('data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
 const css=v=>{const e=document.createElement('span');e.style.color=`var(${v})`;document.body.appendChild(e);const c=getComputedStyle(e).color;e.remove();return c||'#cf2e1d'};
 const CJK=/[㐀-鿿]/g;
 
+// ---------- Beispielsätze mit markierter Vokabel ----------
+const plainPy=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ü/g,'v').replace(/[^a-z]/g,'');
+function markZh(sent,hz){
+  const parts=(hz.match(/[\u3400-\u9fff]+/g)||[]).sort((a,b)=>b.length-a.length);
+  let out=esc(sent);
+  if(!parts.length)return out;
+  const re=new RegExp('('+parts.map(p=>p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','g');
+  return out.replace(re,'<mark>$1</mark>');
+}
+function markPy(sent,py){
+  const target=plainPy(py.split('/')[0]);if(!target)return esc(sent);
+  const toks=sent.split(/(\s+)/);const words=[];toks.forEach((t,i)=>{if(t.trim())words.push(i)});
+  for(let a=0;a<words.length;a++){let acc='';for(let b=a;b<words.length&&acc.length<target.length;b++){acc+=plainPy(toks[words[b]]);if(acc===target){const s0=words[a],s1=words[b];return toks.map((t,i)=>{let r=esc(t);if(i===s0)r='<mark>'+r;if(i===s1)r=r+'</mark>';return r}).join('')}}}
+  return esc(sent);
+}
+const exHtml=n=>(n.ex||[]).filter(e=>e&&e[0]).map(e=>`<div class="ex"><div class="z zh">${markZh(e[0],n.hz)}</div><div class="p">${markPy(e[1]||'',n.py)}</div><div class="d">${esc(e[2])}</div></div>`).join('');
+
 // ---------- Lernen ----------
 let cur=null; // {i,c,n,shownAt,mist,hint,gave,writers}
 function startStudy(deck){
@@ -439,13 +461,13 @@ function renderWrite(){
   cur.S=S0;cur.strokes=chars.map(()=>[]);cur.data=chars.map(()=>null);let lastBox=0;
   wrap.innerHTML=chars.map((ch,k)=>`<div class="box" id="bx${k}" style="width:${S0+4}px;height:${S0+4}px;background-image:${GRID}"><div class="ol" id="ol${k}"></div><canvas id="cv${k}" width="${S0}" height="${S0}" style="position:absolute;left:0;top:0;width:${S0}px;height:${S0}px"></canvas></div>`).join('');
   const ink=css('--red'),dpr=window.devicePixelRatio||1;
-  const redraw=k=>{const cv=$('cv'+k);if(!cv)return;const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,S0,S0);g.strokeStyle=ink;g.lineWidth=Math.max(6,S0/24);g.lineCap='round';g.lineJoin='round';
+  const redraw=k=>{const cv=$('cv'+k);if(!cv)return;const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,S0,S0);g.strokeStyle=ink;g.lineWidth=S.set.pen*S0/300;g.lineCap='round';g.lineJoin='round';
     cur.strokes[k].forEach(s=>{g.beginPath();s.forEach(([x,y],q)=>q?g.lineTo(x,y):g.moveTo(x,y));if(s.length===1)g.lineTo(s[0][0]+.1,s[0][1]);g.stroke()})};
   chars.forEach((ch,k)=>{
     const cv=$('cv'+k);cv.width=S0*dpr;cv.height=S0*dpr;
     let drawing=null;
     const pt=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
-    cv.addEventListener('pointerdown',e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);drawing=[pt(e)];cur.strokes[k].push(drawing);lastBox=k;redraw(k)});
+    cv.addEventListener('pointerdown',e=>{if(S.set.penOnly&&e.pointerType!=='pen')return;e.preventDefault();cv.setPointerCapture(e.pointerId);drawing=[pt(e)];cur.strokes[k].push(drawing);lastBox=k;redraw(k)});
     cv.addEventListener('pointermove',e=>{if(!drawing)return;e.preventDefault();const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];evs.forEach(v=>drawing.push(pt(v)));redraw(k)});
     const end=()=>{drawing=null};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
     redraw(k);
@@ -475,7 +497,7 @@ function mineHtml(){
   const ok=css('--ok'),bad=css('--red');
   const boxes=chars.map((ch,i)=>{const d=cur.data[i],r=cur.check&&cur.check[i];
     const ol=d?outlineSvg(d,A,'olc'):'';
-    const lines=cur.strokes[i].map((s,q)=>{const col=!r?css('--ink'):r.res[q]&&r.res[q].ok?ok:bad;return `<polyline points="${s.map(([x,y])=>(x*k).toFixed(1)+','+(y*k).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="${Math.max(3,A/26)}" stroke-linecap="round" stroke-linejoin="round"/>`}).join('');
+    const lines=cur.strokes[i].map((s,q)=>{const col=!r?css('--ink'):r.res[q]&&r.res[q].ok?ok:bad;return `<polyline points="${s.map(([x,y])=>(x*k).toFixed(1)+','+(y*k).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="${Math.max(1.5,S.set.pen*A/300)}" stroke-linecap="round" stroke-linejoin="round"/>`}).join('');
     return `<div class="mine-b" style="width:${A}px;height:${A}px;background-image:${GRID}">${ol}<svg width="${A}" height="${A}" style="position:absolute;left:0;top:0">${lines}</svg></div>`}).join('');
   const iss=(cur.check||[]).flatMap((r,i)=>r?r.issues.map(t=>(chars.length>1?chars[i]+' · ':'')+t):[]);
   const head=cur.check&&cur.check.some(r=>r)?(iss.length?`${iss.length} Fehler`:'Alles richtig ✓'):'Vergleiche selbst';
@@ -487,7 +509,7 @@ function renderAnswer(sug){
   $('s-body').innerHTML=`<div class="ans"><div class="hz zh">${esc(n.hz)}</div><div class="py">${esc(n.py)}</div><div class="de">${esc(n.de)}</div>
   ${c.dir===0?mineHtml():''}
   <div class="strokes" id="s-str"></div>
-  ${exs.map(e=>`<div class="ex"><div class="z zh">${esc(e[0])}</div><div class="p">${esc(e[1])}</div><div class="d">${esc(e[2])}</div></div>`).join('')}
+  ${exHtml(n)}
   ${(n.tip||[]).map(t=>`<div class="tip">${esc(t)}</div>`).join('')}
   <div class="tags"><span class="tag">${esc(n.deck)}</span><span class="tag">${c.dir===0?'Deutsch → Chinesisch':'Chinesisch → Deutsch'}</span>${(n.flag||[]).map(f=>`<span class="tag">${esc(f)}</span>`).join('')}</div></div>
   <div class="rate">${[1,2,3,4].map(g=>`<button class="r${g}${sug===g?' sug':''}" data-g="${g}">${['','Nochmal','Schwer','Gut','Einfach'][g]}<small>${fmtIvl(o[g])}</small></button>`).join('')}</div>`;
@@ -569,7 +591,7 @@ function openNote(i,edit){
   <div class="btns" style="justify-content:flex-end"><button class="btn2" id="e-cancel">Abbrechen</button><button class="btn" id="e-save">Speichern</button></div></div>`:
   `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div class="zh" style="font-size:52px;font-weight:700;line-height:1.1">${esc(n.hz)}</div><div style="color:var(--red);font-size:20px;font-weight:600">${esc(n.py)}</div></div><button class="btn2" id="n-x">Schließen</button></div>
   <div style="font-size:18px;margin:6px 0">${esc(n.de)}</div>
-  ${(n.ex||[]).filter(e=>e[0]).map(e=>`<div class="ex"><div class="z zh">${esc(e[0])}</div><div class="p">${esc(e[1])}</div><div class="d">${esc(e[2])}</div></div>`).join('')}
+  ${exHtml(n)}
   ${(n.tip||[]).map(x=>`<div class="tip">${esc(x)}</div>`).join('')}
   <div class="tags" style="justify-content:flex-start"><span class="tag">${esc(n.deck)}</span>${(n.flag||[]).map(f=>`<span class="tag">${esc(f)}</span>`).join('')}${S.edits[i]?'<span class="tag">bearbeitet</span>':''}</div>
   ${cs.map(({c})=>`<h3 style="margin:16px 0 4px">${c.dir===0?'Deutsch → Chinesisch (schreiben)':'Chinesisch → Deutsch'}</h3><dl class="kv"><dt>Status</dt><dd>${stName[c.st]}</dd>${c.st==='review'?`<dt>Fällig</dt><dd>${fmtDate(c.due)}${c.due<=t?' (fällig)':''}</dd><dt>Intervall</dt><dd>${Math.max(1,c.due-c.last)} Tage</dd>`:''}${c.s!=null?`<dt>Stabilität</dt><dd>${c.s<1?'< 1':Math.round(c.s)} Tage</dd><dt>Schwierigkeit</dt><dd>${Math.round((c.d-1)/9*100)} %</dd>`:''}<dt>Fehlversuche</dt><dd>${c.lapses||0}</dd></dl>`).join('')}
@@ -639,13 +661,15 @@ function drawStats(){
 function drawMore(){
   $('m-new').value=S.set.newPerDay;
   $('m-ret').innerHTML=[0.8,0.85,0.87,0.9,0.92,0.95,0.97].map(r=>`<option value="${r}" ${r===S.set.ret?'selected':''}>${Math.round(r*100)} %</option>`).join('');
-  $('m-write').checked=S.set.write;$('m-help').checked=S.set.help;
+  $('m-write').checked=S.set.write;$('m-help').checked=S.set.help;$('m-penonly').checked=S.set.penOnly;$('m-pen').value=S.set.pen;$('m-penprev').querySelector('path').setAttribute('stroke-width',S.set.pen);
   $('m-info').textContent=`${S.log.length} Wiederholungen in der App · ${Object.keys(S.edits).length} bearbeitete Karten`;
 }
 $('m-new').onchange=e=>{S.set.newPerDay=Math.max(0,Math.min(200,+e.target.value||0));save()};
 $('m-ret').onchange=e=>{S.set.ret=+e.target.value;save()};
 $('m-write').onchange=e=>{S.set.write=e.target.checked;save()};
 $('m-help').onchange=e=>{S.set.help=e.target.checked;save()};
+$('m-penonly').onchange=e=>{S.set.penOnly=e.target.checked;save()};
+$('m-pen').oninput=e=>{S.set.pen=+e.target.value;$('m-penprev').querySelector('path').setAttribute('stroke-width',S.set.pen);save()};
 $('m-exp').onclick=()=>{const b=new Blob([JSON.stringify(S)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);const d=new Date();a.download=`hanzi-trainer-sicherung-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;document.body.appendChild(a);a.click();a.remove();toast('Sicherung erstellt')};
 $('m-imp').onclick=()=>$('m-file').click();
 $('m-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const s=JSON.parse(await f.text());if(s.v!==1||!s.cards)throw 0;if(!await ask('Sicherung laden? Der aktuelle Fortschritt in der App wird ersetzt.'))return;S={...S,...s};save();drawMore();toast('Sicherung geladen')}catch(x){toast('Datei ist keine gültige Sicherung')}e.target.value=''};
