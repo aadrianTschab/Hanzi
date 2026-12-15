@@ -95,6 +95,17 @@ body.studying nav.tabs{display:none}
 .box.act{border-color:var(--red)}
 .box.done{border-color:var(--ok)}
 .box svg{display:block}
+.box .ol{position:absolute;left:0;top:0;pointer-events:none}
+.ols path{fill:var(--line)}
+.olc path{fill:var(--line);opacity:.8}
+.box canvas{touch-action:none}
+.mine{background:var(--card);border-radius:12px;padding:10px 12px;margin:12px 0}
+.mine-h{font-size:14px;color:var(--mute);margin-bottom:8px}
+.mine-h .bad{color:var(--red)}.mine-h .good{color:var(--ok)}
+.mine-r{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.mine-b{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg) no-repeat center/100% 100%}
+.mine-b svg{position:absolute;left:0;top:0}
+.iss{margin:8px 0 0;padding-left:20px;font-size:14px}
 .lvl{text-align:center;font-size:13px;color:var(--mute);min-height:20px}
 .wrow{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:10px 0}
 .wrow button{border:1px solid var(--line);font-weight:600;padding:0 14px;font-size:15px}
@@ -205,14 +216,14 @@ table.t th:first-child,table.t td:first-child{text-align:left}
 <div class="set"><label for="m-new">Neue Karten pro Tag</label><input id="m-new" type="number" min="0" max="200" inputmode="numeric"><span class="h">Wie in Anki. Beide Richtungen einer neuen Vokabel kommen an verschiedenen Tagen.</span></div>
 <div class="set"><label for="m-ret">Gewünschte Behaltensquote (FSRS)</label><select id="m-ret"></select><span class="h">90 % ist der Anki-Standard. Höher = mehr Wiederholungen.</span></div>
 <div class="sw"><span><b>Auf der Karte schreiben</b><br><span class="mute" style="font-size:13px">Bei „Deutsch → Chinesisch“ schreibst du jedes Zeichen mit dem Finger.</span></span><input type="checkbox" id="m-write"></div>
-<div class="sw"><span><b>Hilfen nach Lernstand</b><br><span class="mute" style="font-size:13px">Neue Zeichen: Animation und Vorlage. Später: nur Umriss, dann leeres Feld.</span></span><input type="checkbox" id="m-help"></div>
+<div class="sw"><span><b>Umriss beim ersten Lernen</b><br><span class="mute" style="font-size:13px">Neue Zeichen zeigen beim ersten Mal den Umriss. Danach schreibst du immer frei.</span></span><input type="checkbox" id="m-help"></div>
 <h3>Sicherung</h3>
 <p class="mute" style="font-size:14px;margin:0">Dein Fortschritt liegt nur auf diesem Gerät. Lade ab und zu eine Sicherung herunter, z. B. in die Dateien-App.</p>
 <div class="btns"><button class="btn" id="m-exp">Sicherung herunterladen</button><button class="btn2" id="m-imp">Sicherung laden</button><input type="file" id="m-file" accept="application/json,.json" hidden></div>
 <p class="mute" id="m-info" style="font-size:13px"></p>
 <h3>Zurücksetzen</h3>
 <div class="btns"><button class="btn2" id="m-reset">Fortschritt in der App löschen</button></div>
-<p class="note">FSRS-5 mit Standardparametern. Lernstand aus deiner Anki-Geschichte berechnet (Stand des Exports). Strichdaten: Hanzi Writer / Make Me a Hanzi.</p>
+<p class="note">Schreiben: Du zeichnest das ganze Zeichen frei, „Prüfen“ vergleicht danach Form, Reihenfolge und Richtung jedes Strichs. FSRS-5 mit Standardparametern. Lernstand aus deiner Anki-Geschichte berechnet (Stand des Exports). Strichdaten: Hanzi Writer / Make Me a Hanzi.</p>
 </section>
 </main>
 
@@ -340,21 +351,12 @@ async function charData(ch){
   const j=await r.json();charCache[ch]=j;return j;
 }
 const loader=(ch,ok,err)=>{charData(ch).then(ok).catch(err)};
-const GRID=`url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g stroke="#cf2e1d" stroke-opacity=".22" stroke-dasharray="3 3" stroke-width=".8"><path d="M0 0L100 100M100 0L0 100M50 0V100M0 50H100"/></g></svg>')}")`;
+const GRID=`url('data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g stroke="#cf2e1d" stroke-opacity=".22" stroke-dasharray="3 3" stroke-width=".8"><path d="M0 0L100 100M100 0L0 100M50 0V100M0 50H100"/></g></svg>')}')`;
 const css=v=>{const e=document.createElement('span');e.style.color=`var(${v})`;document.body.appendChild(e);const c=getComputedStyle(e).color;e.remove();return c||'#cf2e1d'};
 const CJK=/[㐀-鿿]/g;
 
 // ---------- Lernen ----------
 let cur=null; // {i,c,n,shownAt,mist,hint,gave,writers}
-function levelOf(i,c){
-  if(!S.set.help)return 3;
-  if(c.st==='new')return 0;
-  if(c.st==='learn'||c.st==='relearn'||c.s<3)return 1;
-  if(c.s<21)return 2;
-  return 3;
-}
-const LVL=['Neu: Strichfolge ansehen, dann über der Vorlage nachschreiben','Mit Umriss · Hinweis nach 1 Fehler','Ohne Vorlage · Hinweis nach 3 Fehlern','Aus dem Gedächtnis · Hinweis nur auf Knopfdruck'];
-
 function startStudy(deck){
   buildQueue(deck);document.body.classList.add('studying');show('study');showNext();
 }
@@ -380,53 +382,117 @@ function renderRead(){
   $('s-body').innerHTML=`<div class="q-label">Bedeutung?</div><div class="hz-big zh">${esc(n.hz)}</div><div class="show"><button class="btn" id="s-show">Antwort zeigen</button></div>`;
   $('s-show').onclick=()=>renderAnswer(null);
 }
+// ---- freies Schreiben + Prüfung am Ende ----
+const PAD=.06;
+function toScreen(x,y,S){const k=S*(1-2*PAD)/1024;return [S*PAD+k*x,S*PAD+k*(900-y)]}
+function outlineSvg(data,S,cls){const k=S*(1-2*PAD)/1024;return `<svg class="${cls}" width="${S}" height="${S}" viewBox="0 0 ${S} ${S}"><g transform="translate(${S*PAD},${S*PAD+900*k}) scale(${k},${-k})">${data.strokes.map((p,j)=>`<path d="${p}" data-j="${j}"/>`).join('')}</g></svg>`}
+function resample(pts,n){
+  if(pts.length<2)return Array(n).fill(pts[0]||[0,0]);
+  const d=[0];for(let i=1;i<pts.length;i++)d.push(d[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+  const L=d[d.length-1]||1,out=[];let j=0;
+  for(let s=0;s<n;s++){const t=L*s/(n-1);while(j<d.length-2&&d[j+1]<t)j++;const seg=(d[j+1]-d[j])||1,u=Math.min(1,Math.max(0,(t-d[j])/seg));out.push([pts[j][0]+(pts[j+1][0]-pts[j][0])*u,pts[j][1]+(pts[j+1][1]-pts[j][1])*u])}
+  return out;
+}
+const avgD=(a,b)=>a.reduce((s,p,i)=>s+Math.hypot(p[0]-b[i][0],p[1]-b[i][1]),0)/a.length;
+const bbox=ss=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;ss.forEach(s=>s.forEach(([x,y])=>{x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}));return {x0,y0,x1,y1,cx:(x0+x1)/2,cy:(y0+y1)/2,w:Math.max(x1-x0,40),h:Math.max(y1-y0,40)}};
+// user: Striche in Pixeln (Box S); data: Hanzi-Writer-Daten. Ergebnis: Liste der Fehler
+function checkChar(user,data,S){
+  const exp=data.medians.map(m=>m.map(([x,y])=>[x,900-y]));           // 1024er-Raum, y nach unten
+  let us=user.filter(s=>s.length>1).map(s=>s.map(([x,y])=>[(x-S*PAD)/(S*(1-2*PAD))*1024,(y-S*PAD)/(S*(1-2*PAD))*1024]));
+  const issues=[],res=us.map(()=>({ok:false}));
+  if(!us.length){exp.forEach((_,j)=>issues.push(`Strich ${j+1} fehlt`));return {issues,res,n:exp.length}}
+  if(us.length>=exp.length*.6){ // Größe/Lage angleichen, damit kleiner oder versetzt geschriebene Zeichen zählen
+    const a=bbox(us),b=bbox(exp);let k=Math.max(b.w,b.h)/Math.max(a.w,a.h);k=Math.min(1.6,Math.max(.6,k));
+    us=us.map(s=>s.map(([x,y])=>[b.cx+(x-a.cx)*k,b.cy+(y-a.cy)*k]));
+  }
+  const N=14,U=us.map(s=>resample(s,N)),E=exp.map(s=>resample(s,N));
+  const pairs=[];U.forEach((u,k)=>E.forEach((e,j)=>{const f=avgD(u,e),r=avgD(u,[...e].reverse());pairs.push({k,j,c:Math.min(f,r),rev:r<f*.7&&f>110})}));
+  pairs.sort((a,b)=>a.c-b.c);
+  const TH=190,uk=new Set(),ej=new Set(),m=[];
+  for(const p of pairs){if(p.c>TH)break;if(uk.has(p.k)||ej.has(p.j))continue;uk.add(p.k);ej.add(p.j);m.push(p)}
+  m.sort((a,b)=>a.k-b.k);
+  let maxJ=-1;
+  for(const p of m){const r=res[p.k];r.ok=true;r.j=p.j;
+    if(p.j<maxJ){r.ok=false;issues.push(`Strich ${p.j+1}: falsche Reihenfolge`)}else maxJ=p.j;
+    if(p.rev){r.ok=false;issues.push(`Strich ${p.j+1}: falsche Richtung`)}}
+  E.forEach((_,j)=>{if(!ej.has(j))issues.push(`Strich ${j+1} fehlt oder falsche Form`)});
+  U.forEach((_,k)=>{if(!uk.has(k))issues.push(`Ein Strich zu viel oder falsche Form`)});
+  return {issues,res,n:exp.length};
+}
+function levelOf(i,c){return S.set.help&&c.st==='new'?0:1}
+const LVL=['Erstes Mal: über den Umriss schreiben, dann „Prüfen“','Aus dem Gedächtnis schreiben, dann „Prüfen“'];
+
 function renderWrite(){
   const {n,c,i}=cur;const chars=(n.hz.match(CJK)||[]);const lvl=levelOf(i,c);cur.lvl=lvl;
   const write=S.set.write&&chars.length>0;
   $('s-body').innerHTML=`<div class="q-label">Auf Chinesisch?</div><div class="de-big">${esc(n.de)}</div>
   <div class="pyh"><button id="s-py">Pinyin zeigen</button></div>
   ${write?`<div class="boxes" id="s-boxes"></div><div class="lvl" id="s-lvl">${LVL[lvl]}</div>
-  <div class="wrow"><button id="s-hint">Hinweis</button><button id="s-anim">Strichfolge</button><button id="s-skip">Aufdecken</button></div>`:
-  `<div class="paper">Schreib das Wort auf Papier oder in Gedanken.</div>`}
-  ${write?'':'<div class="show"><button class="btn" id="s-show">Antwort zeigen</button></div>'}`;
+  <div class="wrow"><button id="s-undoS">↶ Strich</button><button id="s-clear">Löschen</button><button id="s-hint">Umriss</button><button id="s-skip">Weiß nicht</button></div>
+  <div class="show"><button class="btn" id="s-check">Prüfen</button></div>`:
+  `<div class="paper">Schreib das Wort auf Papier oder in Gedanken.</div><div class="show"><button class="btn" id="s-show">Antwort zeigen</button></div>`}`;
   $('s-py').onclick=e=>{e.currentTarget.textContent=n.py;e.currentTarget.disabled=true};
   if(!write){$('s-show').onclick=()=>renderAnswer(null);return}
-  $('s-skip').onclick=()=>{if(cur.paper)return renderAnswer(null);cur.gave=true;renderAnswer(suggest())};
   const wrap=$('s-boxes');const avail=Math.min(wrap.clientWidth||340,720);
-  const per=chars.length<=2?2:chars.length<=4?chars.length:Math.min(4,chars.length);
-  const size=Math.max(84,Math.min(260,Math.floor((avail-(per-1)*8)/per)-4));
-  wrap.innerHTML=chars.map((ch,k)=>`<div class="box" id="bx${k}" style="width:${size+4}px;height:${size+4}px;background-image:${GRID}"></div>`).join('');
-  let k=0;const myI=cur.i;
-  loadHW().then(HW=>{
-    if(!cur||cur.i!==myI)return;
-    const red=css('--red'),ink=css('--ink'),line=css('--line');
-    const startChar=()=>{
-      if(!cur||cur.i!==myI)return;
-      if(k>=chars.length){setTimeout(()=>cur&&cur.i===myI&&renderAnswer(suggest()),350);return}
-      const el=$('bx'+k);el.classList.add('act');
-      const w=HW.create(el,chars[k],{width:size,height:size,padding:Math.round(size*.06),showCharacter:false,showOutline:lvl<=1,strokeColor:ink,outlineColor:line,drawingColor:red,highlightColor:red,radicalColor:null,drawingWidth:Math.max(14,size/12),strokeAnimationSpeed:1.2,delayBetweenStrokes:180,showHintAfterMisses:lvl<=1?1:lvl===2?3:false,highlightOnComplete:true,charDataLoader:loader,onLoadCharDataError:()=>fail()});
-      cur.writers[k]=w;
-      const quiz=()=>w.quiz({onMistake:()=>{cur.mist++},onComplete:(d)=>{S.mist[chars[k]]=S.mist[chars[k]]||[0,0];S.mist[chars[k]][0]+=d.totalMistakes;S.mist[chars[k]][1]++;el.classList.remove('act');el.classList.add('done');k++;startChar()}});
-      if(lvl===0){w.animateCharacter({onComplete:()=>setTimeout(()=>{w.hideCharacter();quiz()},400)})}else quiz();
-      $('s-hint').onclick=()=>{cur.hint=true;cur.mist++;w.showOutline();toast('Umriss eingeblendet')};
-      $('s-anim').onclick=()=>{cur.hint=true;w.cancelQuiz&&w.cancelQuiz();w.animateCharacter({onComplete:()=>setTimeout(()=>{w.hideCharacter();quiz()},300)})};
-    };
-    startChar();
-  }).catch(()=>fail());
-  function fail(){if(!cur||cur.i!==myI)return;cur.paper=true;wrap.innerHTML='';$('s-lvl').textContent='Strichdaten nicht verfügbar (offline?). Schreib auf Papier und decke dann auf.';$('s-hint').style.display='none';$('s-anim').style.display='none';$('s-skip').textContent='Antwort zeigen'}
+  const per=chars.length<=2?Math.max(1,chars.length):chars.length<=4?chars.length:4;
+  const S0=Math.max(96,Math.min(chars.length===1?300:260,Math.floor((avail-(per-1)*8)/per)-4));
+  cur.S=S0;cur.strokes=chars.map(()=>[]);cur.data=chars.map(()=>null);let lastBox=0;
+  wrap.innerHTML=chars.map((ch,k)=>`<div class="box" id="bx${k}" style="width:${S0+4}px;height:${S0+4}px;background-image:${GRID}"><div class="ol" id="ol${k}"></div><canvas id="cv${k}" width="${S0}" height="${S0}" style="position:absolute;left:0;top:0;width:${S0}px;height:${S0}px"></canvas></div>`).join('');
+  const ink=css('--red'),dpr=window.devicePixelRatio||1;
+  const redraw=k=>{const cv=$('cv'+k);if(!cv)return;const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,S0,S0);g.strokeStyle=ink;g.lineWidth=Math.max(6,S0/24);g.lineCap='round';g.lineJoin='round';
+    cur.strokes[k].forEach(s=>{g.beginPath();s.forEach(([x,y],q)=>q?g.lineTo(x,y):g.moveTo(x,y));if(s.length===1)g.lineTo(s[0][0]+.1,s[0][1]);g.stroke()})};
+  chars.forEach((ch,k)=>{
+    const cv=$('cv'+k);cv.width=S0*dpr;cv.height=S0*dpr;
+    let drawing=null;
+    const pt=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+    cv.addEventListener('pointerdown',e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);drawing=[pt(e)];cur.strokes[k].push(drawing);lastBox=k;redraw(k)});
+    cv.addEventListener('pointermove',e=>{if(!drawing)return;e.preventDefault();const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];evs.forEach(v=>drawing.push(pt(v)));redraw(k)});
+    const end=()=>{drawing=null};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+    redraw(k);
+  });
+  const myI=cur.i;
+  Promise.all(chars.map(ch=>charData(ch).catch(()=>null))).then(ds=>{
+    if(!cur||cur.i!==myI)return;cur.data=ds;
+    if(ds.some(d=>!d))$('s-lvl').textContent='Strichdaten teilweise nicht verfügbar (offline?) – du kannst trotzdem schreiben und vergleichst dann selbst.';
+    if(lvl===0)ds.forEach((d,k)=>{if(d)$('ol'+k).innerHTML=outlineSvg(d,S0,'ols')});
+  });
+  $('s-undoS').onclick=()=>{const k=cur.strokes[lastBox].length?lastBox:cur.strokes.findLastIndex(s=>s.length);if(k>=0){cur.strokes[k].pop();redraw(k)}};
+  $('s-clear').onclick=()=>{cur.strokes.forEach((s,k)=>{s.length=0;redraw(k)})};
+  $('s-hint').onclick=()=>{cur.hint=true;cur.data.forEach((d,k)=>{if(d)$('ol'+k).innerHTML=outlineSvg(d,S0,'ols')});toast('Umriss eingeblendet')};
+  $('s-skip').onclick=()=>{cur.gave=true;renderAnswer(1)};
+  $('s-check').onclick=()=>{
+    if(!cur.strokes.some(s=>s.length))return toast('Erst schreiben, dann prüfen');
+    cur.check=chars.map((ch,k)=>cur.data[k]?checkChar(cur.strokes[k],cur.data[k],S0):null);
+    cur.mist=cur.check.reduce((a,r)=>a+(r?r.issues.length:0),0);
+    cur.check.forEach((r,k)=>{if(r){const ch=chars[k];S.mist[ch]=S.mist[ch]||[0,0];S.mist[ch][0]+=r.issues.length;S.mist[ch][1]++}});
+    save();renderAnswer(suggest());
+  };
 }
-function suggest(){if(cur.gave)return 1;if(cur.mist===0&&!cur.hint)return 3;if(cur.mist<=3)return 2;return 1}
+function suggest(){if(cur.gave)return 1;if(cur.check&&cur.check.every(r=>!r))return null;if(cur.mist===0&&!cur.hint)return 3;if(cur.mist<=2)return 2;return 1}
+function mineHtml(){
+  if(!cur.strokes||!cur.strokes.some(s=>s.length))return '';
+  const chars=(cur.n.hz.match(CJK)||[]),S0=cur.S,A=Math.min(140,S0),k=A/S0;
+  const ok=css('--ok'),bad=css('--red');
+  const boxes=chars.map((ch,i)=>{const d=cur.data[i],r=cur.check&&cur.check[i];
+    const ol=d?outlineSvg(d,A,'olc'):'';
+    const lines=cur.strokes[i].map((s,q)=>{const col=!r?css('--ink'):r.res[q]&&r.res[q].ok?ok:bad;return `<polyline points="${s.map(([x,y])=>(x*k).toFixed(1)+','+(y*k).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="${Math.max(3,A/26)}" stroke-linecap="round" stroke-linejoin="round"/>`}).join('');
+    return `<div class="mine-b" style="width:${A}px;height:${A}px;background-image:${GRID}">${ol}<svg width="${A}" height="${A}" style="position:absolute;left:0;top:0">${lines}</svg></div>`}).join('');
+  const iss=(cur.check||[]).flatMap((r,i)=>r?r.issues.map(t=>(chars.length>1?chars[i]+' · ':'')+t):[]);
+  const head=cur.check&&cur.check.some(r=>r)?(iss.length?`${iss.length} Fehler`:'Alles richtig ✓'):'Vergleiche selbst';
+  return `<div class="mine"><div class="mine-h">Deine Schrift · <b class="${!(cur.check&&cur.check.some(r=>r))?'':iss.length?'bad':'good'}">${head}</b></div><div class="mine-r">${boxes}</div>${iss.length?`<ul class="iss">${[...new Set(iss)].map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</div>`;
+}
 function renderAnswer(sug){
   const {n,c}=cur;const o=outcomes(c);const chars=(n.hz.match(CJK)||[]);
   const exs=(n.ex||[]).filter(e=>e&&e[0]);
   $('s-body').innerHTML=`<div class="ans"><div class="hz zh">${esc(n.hz)}</div><div class="py">${esc(n.py)}</div><div class="de">${esc(n.de)}</div>
+  ${c.dir===0?mineHtml():''}
   <div class="strokes" id="s-str"></div>
   ${exs.map(e=>`<div class="ex"><div class="z zh">${esc(e[0])}</div><div class="p">${esc(e[1])}</div><div class="d">${esc(e[2])}</div></div>`).join('')}
   ${(n.tip||[]).map(t=>`<div class="tip">${esc(t)}</div>`).join('')}
-  <div class="tags"><span class="tag">${esc(n.deck)}</span><span class="tag">${c.dir===0?'Deutsch → Chinesisch':'Chinesisch → Deutsch'}</span>${(n.flag||[]).map(f=>`<span class="tag">${esc(f)}</span>`).join('')}${cur.mist?`<span class="tag">${cur.mist} Fehler</span>`:''}</div></div>
+  <div class="tags"><span class="tag">${esc(n.deck)}</span><span class="tag">${c.dir===0?'Deutsch → Chinesisch':'Chinesisch → Deutsch'}</span>${(n.flag||[]).map(f=>`<span class="tag">${esc(f)}</span>`).join('')}</div></div>
   <div class="rate">${[1,2,3,4].map(g=>`<button class="r${g}${sug===g?' sug':''}" data-g="${g}">${['','Nochmal','Schwer','Gut','Einfach'][g]}<small>${fmtIvl(o[g])}</small></button>`).join('')}</div>`;
   document.querySelectorAll('.rate button').forEach(b=>b.onclick=()=>answer(+b.dataset.g,o));
-  if(chars.length&&chars.length<=6)loadHW().then(HW=>{const box=$('s-str');if(!box)return;chars.forEach((ch,k)=>{const d=document.createElement('div');box.appendChild(d);const w=HW.create(d,ch,{width:76,height:76,padding:5,showOutline:true,strokeColor:css('--red'),outlineColor:css('--line'),strokeAnimationSpeed:1.2,delayBetweenStrokes:200,charDataLoader:loader});if(c.dir===1||cur.lvl===undefined||cur.mist||cur.gave)setTimeout(()=>w.animateCharacter(),k*1200);d.onclick=()=>w.animateCharacter()})}).catch(()=>{});
+  if(chars.length&&chars.length<=6)loadHW().then(HW=>{const box=$('s-str');if(!box)return;chars.forEach((ch,k)=>{const d=document.createElement('div');box.appendChild(d);const w=HW.create(d,ch,{width:76,height:76,padding:5,showOutline:true,strokeColor:css('--red'),outlineColor:css('--line'),strokeAnimationSpeed:1.2,delayBetweenStrokes:200,charDataLoader:loader});if(c.dir===1||cur.mist||cur.gave)setTimeout(()=>w.animateCharacter(),k*1200);d.onclick=()=>w.animateCharacter()})}).catch(()=>{});
   window.scrollTo(0,0);
 }
 function answer(g,o){
