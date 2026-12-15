@@ -120,8 +120,8 @@ body.studying nav.tabs{display:none}
 .ex .z{font-size:clamp(24px,6.5vw,30px);line-height:1.4}.ex .p{color:var(--mute);font-size:17px;margin-top:2px}.ex .d{font-size:17px;margin-top:4px}
 .ex mark{background:none;color:var(--red);font-weight:700;border-bottom:3px solid var(--red)}
 .ex .p mark{border-bottom-width:2px}
-.tip{border:2px solid var(--red);padding:10px 14px 12px;margin:14px 0;background:var(--tint);border-radius:12px;font-size:17px;line-height:1.45;font-weight:600}
-.tip::before{content:'语法 · Grammatik';display:block;font-size:12px;font-weight:700;color:var(--red);letter-spacing:.02em;margin-bottom:4px}
+.tip{border:2px solid var(--red);padding:10px 14px 12px;margin:14px 0;background:var(--tint);border-radius:12px;font-size:clamp(19px,4.8vw,22px);line-height:1.45;font-weight:600}
+.tip::before{content:'语法 · Grammatik';display:block;font-size:13px;font-weight:700;color:var(--red);letter-spacing:.02em;margin-bottom:4px}
 .tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:8px 0}
 .tag{font-size:12px;font-weight:600;border-radius:6px;padding:2px 8px;background:var(--card);color:var(--mute)}
 .rate{position:sticky;bottom:0;background:var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;border-top:1px solid var(--line);margin-top:14px}
@@ -221,6 +221,8 @@ table.t th:first-child,table.t td:first-child{text-align:left}
 <div class="sw"><span><b>Auf der Karte schreiben</b><br><span class="mute" style="font-size:13px">Bei „Deutsch → Chinesisch“ schreibst du jedes Zeichen direkt auf der Karte.</span></span><input type="checkbox" id="m-write"></div>
 <div class="sw"><span><b>Umriss beim ersten Lernen</b><br><span class="mute" style="font-size:13px">Neue Zeichen zeigen beim ersten Mal den Umriss. Danach schreibst du immer frei.</span></span><input type="checkbox" id="m-help"></div>
 <div class="sw"><span><b>Nur Apple Pencil</b><br><span class="mute" style="font-size:13px">Ein: nur der Stift schreibt, die Hand darf aufliegen. Aus: Finger und Stift.</span></span><input type="checkbox" id="m-penonly"></div>
+<div class="set"><label for="m-box">Kästchengröße</label><div style="display:flex;align-items:center;gap:12px"><input id="m-box" type="range" min="120" max="460" step="10" style="flex:1;accent-color:var(--red);padding:0;background:none;border:0"><span id="m-boxv" class="mute" style="width:4.5em;text-align:right"></span></div><span class="h">Bei mehreren Zeichen werden die Kästchen bei Bedarf kleiner, damit alle nebeneinander passen.</span></div>
+<div class="set"><label for="m-grid">Hilfsmuster im Kästchen</label><div style="display:flex;align-items:center;gap:12px"><select id="m-grid" style="flex:1"></select><div id="m-gridprev" style="width:64px;height:64px;border:2px solid var(--line);border-radius:10px;background:var(--bg) no-repeat center/100% 100%;flex:none"></div></div></div>
 <div class="set"><label for="m-pen">Strichstärke</label><div style="display:flex;align-items:center;gap:12px"><input id="m-pen" type="range" min="2" max="14" step="1" style="flex:1;accent-color:var(--red);padding:0;background:none;border:0"><svg id="m-penprev" width="90" height="36" viewBox="0 0 90 36"><path d="M8 26 C 30 6, 55 30, 82 10" fill="none" stroke="var(--red)" stroke-linecap="round"/></svg></div></div>
 <h3>Sicherung</h3>
 <p class="mute" style="font-size:14px;margin:0">Dein Fortschritt liegt nur auf diesem Gerät. Lade ab und zu eine Sicherung herunter, z. B. in die Dateien-App.</p>
@@ -247,7 +249,7 @@ const ask=(txt)=>new Promise(res=>{$('dlg-t').textContent=txt;$('dlg').classList
 const DATA=JSON.parse($('deck').textContent);
 const NOTES=DATA.notes, BASE=DATA.cards, DECKS=DATA.decks;
 const KEY='hanzi-trainer-v1';
-let S={v:1,cards:{},log:[],edits:{},mist:{},intro:{day:0,n:0,notes:[]},set:{newPerDay:20,ret:0.9,write:true,help:true,pen:5,penOnly:false}};
+let S={v:1,cards:{},log:[],edits:{},mist:{},intro:{day:0,n:0,notes:[]},set:{newPerDay:20,ret:0.9,write:true,help:true,pen:5,penOnly:false,box:300,grid:'mi'}};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1){S={...S,...s,set:{...S.set,...(s.set||{})}}}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Speichern fehlgeschlagen – bitte Sicherung herunterladen.')}};
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
@@ -356,7 +358,9 @@ async function charData(ch){
   const j=await r.json();charCache[ch]=j;return j;
 }
 const loader=(ch,ok,err)=>{charData(ch).then(ok).catch(err)};
-const GRID=`url('data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g stroke="#cf2e1d" stroke-opacity=".22" stroke-dasharray="3 3" stroke-width=".8"><path d="M0 0L100 100M100 0L0 100M50 0V100M0 50H100"/></g></svg>')}')`;
+const GRIDS={mi:['米字格 (Kreuz + Diagonalen)','M0 0L100 100M100 0L0 100M50 0V100M0 50H100'],tian:['田字格 (Kreuz)','M50 0V100M0 50H100'],jiu:['九宫格 (Neunerfeld)','M33.3 0V100M66.7 0V100M0 33.3H100M0 66.7H100'],hui:['回宫格 (Innenquadrat + Kreuz)','M25 25H75V75H25ZM50 0V100M0 50H100'],none:['Kein Muster','']};
+const GRID0=t=>{const g=GRIDS[t]||GRIDS.mi;return g[1]?`url('data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g stroke="#cf2e1d" stroke-opacity=".28" stroke-dasharray="3 3" stroke-width=".8" fill="none"><path d="'+g[1]+'"/></g></svg>')}')`:'none'};
+const gridBg=()=>GRID0(S.set.grid);
 const css=v=>{const e=document.createElement('span');e.style.color=`var(${v})`;document.body.appendChild(e);const c=getComputedStyle(e).color;e.remove();return c||'#cf2e1d'};
 const CJK=/[㐀-鿿]/g;
 
@@ -455,11 +459,11 @@ function renderWrite(){
   `<div class="paper">Schreib das Wort auf Papier oder in Gedanken.</div><div class="show"><button class="btn" id="s-show">Antwort zeigen</button></div>`}`;
   $('s-py').onclick=e=>{e.currentTarget.textContent=n.py;e.currentTarget.disabled=true};
   if(!write){$('s-show').onclick=()=>renderAnswer(null);return}
-  const wrap=$('s-boxes');const avail=Math.min(wrap.clientWidth||340,720);
+  const wrap=$('s-boxes');const avail=Math.min(wrap.clientWidth||340,728);
   const per=chars.length<=2?Math.max(1,chars.length):chars.length<=4?chars.length:4;
-  const S0=Math.max(96,Math.min(chars.length===1?300:260,Math.floor((avail-(per-1)*8)/per)-4));
+  const S0=Math.max(90,Math.min(S.set.box,Math.floor((avail-(per-1)*8)/per)-4));
   cur.S=S0;cur.strokes=chars.map(()=>[]);cur.data=chars.map(()=>null);let lastBox=0;
-  wrap.innerHTML=chars.map((ch,k)=>`<div class="box" id="bx${k}" style="width:${S0+4}px;height:${S0+4}px;background-image:${GRID}"><div class="ol" id="ol${k}"></div><canvas id="cv${k}" width="${S0}" height="${S0}" style="position:absolute;left:0;top:0;width:${S0}px;height:${S0}px"></canvas></div>`).join('');
+  wrap.innerHTML=chars.map((ch,k)=>`<div class="box" id="bx${k}" style="width:${S0+4}px;height:${S0+4}px;background-image:${gridBg()}"><div class="ol" id="ol${k}"></div><canvas id="cv${k}" width="${S0}" height="${S0}" style="position:absolute;left:0;top:0;width:${S0}px;height:${S0}px"></canvas></div>`).join('');
   const ink=css('--red'),dpr=window.devicePixelRatio||1;
   const redraw=k=>{const cv=$('cv'+k);if(!cv)return;const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,S0,S0);g.strokeStyle=ink;g.lineWidth=S.set.pen*S0/300;g.lineCap='round';g.lineJoin='round';
     cur.strokes[k].forEach(s=>{g.beginPath();s.forEach(([x,y],q)=>q?g.lineTo(x,y):g.moveTo(x,y));if(s.length===1)g.lineTo(s[0][0]+.1,s[0][1]);g.stroke()})};
@@ -498,7 +502,7 @@ function mineHtml(){
   const boxes=chars.map((ch,i)=>{const d=cur.data[i],r=cur.check&&cur.check[i];
     const ol=d?outlineSvg(d,A,'olc'):'';
     const lines=cur.strokes[i].map((s,q)=>{const col=!r?css('--ink'):r.res[q]&&r.res[q].ok?ok:bad;return `<polyline points="${s.map(([x,y])=>(x*k).toFixed(1)+','+(y*k).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="${Math.max(1.5,S.set.pen*A/300)}" stroke-linecap="round" stroke-linejoin="round"/>`}).join('');
-    return `<div class="mine-b" style="width:${A}px;height:${A}px;background-image:${GRID}">${ol}<svg width="${A}" height="${A}" style="position:absolute;left:0;top:0">${lines}</svg></div>`}).join('');
+    return `<div class="mine-b" style="width:${A}px;height:${A}px;background-image:${gridBg()}">${ol}<svg width="${A}" height="${A}" style="position:absolute;left:0;top:0">${lines}</svg></div>`}).join('');
   const iss=(cur.check||[]).flatMap((r,i)=>r?r.issues.map(t=>(chars.length>1?chars[i]+' · ':'')+t):[]);
   const head=cur.check&&cur.check.some(r=>r)?(iss.length?`${iss.length} Fehler`:'Alles richtig ✓'):'Vergleiche selbst';
   return `<div class="mine"><div class="mine-h">Deine Schrift · <b class="${!(cur.check&&cur.check.some(r=>r))?'':iss.length?'bad':'good'}">${head}</b></div><div class="mine-r">${boxes}</div>${iss.length?`<ul class="iss">${[...new Set(iss)].map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</div>`;
@@ -661,7 +665,7 @@ function drawStats(){
 function drawMore(){
   $('m-new').value=S.set.newPerDay;
   $('m-ret').innerHTML=[0.8,0.85,0.87,0.9,0.92,0.95,0.97].map(r=>`<option value="${r}" ${r===S.set.ret?'selected':''}>${Math.round(r*100)} %</option>`).join('');
-  $('m-write').checked=S.set.write;$('m-help').checked=S.set.help;$('m-penonly').checked=S.set.penOnly;$('m-pen').value=S.set.pen;$('m-penprev').querySelector('path').setAttribute('stroke-width',S.set.pen);
+  $('m-write').checked=S.set.write;$('m-help').checked=S.set.help;$('m-penonly').checked=S.set.penOnly;$('m-box').value=S.set.box;$('m-boxv').textContent=S.set.box+' px';$('m-grid').innerHTML=Object.entries(GRIDS).map(([k,v])=>`<option value="${k}" ${k===S.set.grid?'selected':''}>${v[0]}</option>`).join('');$('m-gridprev').style.backgroundImage=gridBg();$('m-pen').value=S.set.pen;$('m-penprev').querySelector('path').setAttribute('stroke-width',S.set.pen);
   $('m-info').textContent=`${S.log.length} Wiederholungen in der App · ${Object.keys(S.edits).length} bearbeitete Karten`;
 }
 $('m-new').onchange=e=>{S.set.newPerDay=Math.max(0,Math.min(200,+e.target.value||0));save()};
@@ -669,6 +673,8 @@ $('m-ret').onchange=e=>{S.set.ret=+e.target.value;save()};
 $('m-write').onchange=e=>{S.set.write=e.target.checked;save()};
 $('m-help').onchange=e=>{S.set.help=e.target.checked;save()};
 $('m-penonly').onchange=e=>{S.set.penOnly=e.target.checked;save()};
+$('m-box').oninput=e=>{S.set.box=+e.target.value;$('m-boxv').textContent=S.set.box+' px';save()};
+$('m-grid').onchange=e=>{S.set.grid=e.target.value;$('m-gridprev').style.backgroundImage=gridBg();save()};
 $('m-pen').oninput=e=>{S.set.pen=+e.target.value;$('m-penprev').querySelector('path').setAttribute('stroke-width',S.set.pen);save()};
 $('m-exp').onclick=()=>{const b=new Blob([JSON.stringify(S)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);const d=new Date();a.download=`hanzi-trainer-sicherung-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;document.body.appendChild(a);a.click();a.remove();toast('Sicherung erstellt')};
 $('m-imp').onclick=()=>$('m-file').click();
