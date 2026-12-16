@@ -108,7 +108,14 @@ body.writing{overscroll-behavior:none}
 .mine-r{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .mine-b{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg) no-repeat center/100% 100%}
 .mine-b svg{position:absolute;left:0;top:0}
-.iss{margin:8px 0 0;padding-left:20px;font-size:14px}
+.iss{display:flex;flex-direction:column;gap:6px;margin:10px 0 0}
+.iss button{text-align:left;border:1px solid var(--line);background:var(--bg);font-size:15px;padding:6px 12px;min-height:40px}
+.iss button.on{border-color:var(--red);background:var(--tint);font-weight:600}
+.mine-b .arr{display:none}.mine-b .arr.show{display:inline}
+.olc path.hl{fill:var(--red);opacity:.35}
+.mine-b .us.hlu{stroke:var(--hard);stroke-width:7}
+.mine-l{font-size:13px;color:var(--mute);margin-top:6px;display:flex;gap:14px;flex-wrap:wrap}
+.lg-a{color:var(--blue)}.lg-u{color:var(--hard)}
 .lvl{text-align:center;font-size:13px;color:var(--mute);min-height:20px}
 .wrow{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:10px 0}
 .wrow button{border:1px solid var(--line);font-weight:600;padding:0 14px;font-size:15px}
@@ -121,6 +128,9 @@ body.writing{overscroll-behavior:none}
 .strokes div{border:1px solid var(--line);border-radius:8px;cursor:pointer}
 .ex{background:var(--card);border-radius:12px;padding:14px 16px;margin:12px 0}
 .ex .z{font-size:clamp(24px,6.5vw,30px);line-height:1.4}.ex .p{color:var(--mute);font-size:17px;margin-top:2px}.ex .d{font-size:17px;margin-top:4px}
+.ex .p{display:none}.ex.py-on .p{display:block}
+.ex .pyb{font-size:14px;font-weight:600;color:var(--red);min-height:32px;padding:0 10px 0 0}
+.ex.py-on .pyb{display:none}
 .ex mark{background:none;color:var(--red);font-weight:700;border-bottom:3px solid var(--red)}
 .ex .p mark{border-bottom-width:2px}
 .tip{border:2px solid var(--red);padding:10px 14px 12px;margin:14px 0;background:var(--tint);border-radius:12px;font-size:clamp(19px,4.8vw,22px);line-height:1.45;font-weight:600}
@@ -225,6 +235,7 @@ table.t th:first-child,table.t td:first-child{text-align:left}
 <div class="set"><label for="m-ret">Gewünschte Behaltensquote (FSRS)</label><select id="m-ret"></select><span class="h">90 % ist der Anki-Standard. Höher = mehr Wiederholungen.</span></div>
 <div class="sw"><span><b>Auf der Karte schreiben</b><br><span class="mute" style="font-size:13px">Bei „Deutsch → Chinesisch“ schreibst du jedes Zeichen direkt auf der Karte.</span></span><input type="checkbox" id="m-write"></div>
 <div class="sw"><span><b>Umriss beim ersten Lernen</b><br><span class="mute" style="font-size:13px">Neue Zeichen zeigen beim ersten Mal den Umriss. Danach schreibst du immer frei.</span></span><input type="checkbox" id="m-help"></div>
+<div class="sw"><span><b>Pinyin bei Beispielsätzen sofort zeigen</b><br><span class="mute" style="font-size:13px">Aus: Pinyin erscheint erst nach Tipp auf „Pinyin“.</span></span><input type="checkbox" id="m-expy"></div>
 <div class="sw"><span><b>Nur Apple Pencil</b><br><span class="mute" style="font-size:13px">Ein: nur der Stift schreibt, die Hand darf aufliegen. Aus: Finger und Stift.</span></span><input type="checkbox" id="m-penonly"></div>
 <div class="set"><label for="m-box">Kästchengröße</label><div style="display:flex;align-items:center;gap:12px"><input id="m-box" type="range" min="120" max="460" step="10" style="flex:1;accent-color:var(--red);padding:0;background:none;border:0"><span id="m-boxv" class="mute" style="width:4.5em;text-align:right"></span></div><span class="h">Bei mehreren Zeichen werden die Kästchen bei Bedarf kleiner, damit alle nebeneinander passen.</span></div>
 <div class="set"><label for="m-grid">Hilfsmuster im Kästchen</label><div style="display:flex;align-items:center;gap:12px"><select id="m-grid" style="flex:1"></select><div id="m-gridprev" style="width:64px;height:64px;border:2px solid var(--line);border-radius:10px;background:var(--bg) no-repeat center/100% 100%;flex:none"></div></div></div>
@@ -260,7 +271,7 @@ const ask=(txt)=>new Promise(res=>{$('dlg-t').textContent=txt;$('dlg').classList
 const DATA=JSON.parse($('deck').textContent);
 const NOTES=DATA.notes, BASE=DATA.cards, DECKS=DATA.decks;
 const KEY='hanzi-trainer-v1';
-let S={v:1,cards:{},log:[],logDel:[],edits:{},mist:{},intro:{day:0,n:0,notes:[]},set:{newPerDay:20,ret:0.9,write:true,help:true,pen:5,penOnly:false,box:300,grid:'mi'}};
+let S={v:1,cards:{},log:[],logDel:[],edits:{},mist:{},intro:{day:0,n:0,notes:[]},set:{newPerDay:20,ret:0.9,write:true,help:true,pen:5,penOnly:false,box:300,grid:'mi',exPy:false}};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1){S={...S,...s,set:{...S.set,...(s.set||{})}}}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Speichern fehlgeschlagen – bitte Sicherung herunterladen.')}};
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
@@ -390,8 +401,9 @@ function markPy(sent,py){
   for(let a=0;a<words.length;a++){let acc='';for(let b=a;b<words.length&&acc.length<target.length;b++){acc+=plainPy(toks[words[b]]);if(acc===target){const s0=words[a],s1=words[b];return toks.map((t,i)=>{let r=esc(t);if(i===s0)r='<mark>'+r;if(i===s1)r=r+'</mark>';return r}).join('')}}}
   return esc(sent);
 }
+function bindEx(){document.querySelectorAll('.ex .pyb').forEach(b=>b.onclick=()=>b.parentNode.classList.toggle('py-on'))}
 const tipHtml=n=>{const t=(n.tip||[]).filter(Boolean);return t.length?`<div class="tip">${markZh(t[0],'')}${t.slice(1).map(x=>`<span class="exp">${esc(x)}</span>`).join('')}</div>`:''};
-const exHtml=n=>(n.ex||[]).filter(e=>e&&e[0]).map(e=>`<div class="ex"><div class="z zh">${markZh(e[0],n.hz)}</div><div class="p">${markPy(e[1]||'',n.py)}</div><div class="d">${esc(e[2])}</div></div>`).join('');
+const exHtml=n=>(n.ex||[]).filter(e=>e&&e[0]).map(e=>`<div class="ex${S.set.exPy?' py-on':''}"><div class="z zh">${markZh(e[0],n.hz)}</div><button class="pyb">Pinyin</button><div class="p">${markPy(e[1]||'',n.py)}</div><div class="d">${esc(e[2])}</div></div>`).join('');
 
 // ---------- Lernen ----------
 let cur=null; // {i,c,n,shownAt,mist,hint,gave,writers}
@@ -439,7 +451,7 @@ function checkChar(user,data,S){
   const exp=data.medians.map(m=>m.map(([x,y])=>[x,900-y]));           // 1024er-Raum, y nach unten
   let us=user.filter(s=>s.length>1).map(s=>s.map(([x,y])=>[(x-S*PAD)/(S*(1-2*PAD))*1024,(y-S*PAD)/(S*(1-2*PAD))*1024]));
   const issues=[],res=us.map(()=>({ok:false}));
-  if(!us.length){exp.forEach((_,j)=>issues.push(`Strich ${j+1} fehlt`));return {issues,res,n:exp.length}}
+  if(!us.length){exp.forEach((_,j)=>issues.push({t:`Strich ${j+1} fehlt`,j}));return {issues,res,n:exp.length}}
   if(us.length>=exp.length*.6){ // Größe/Lage angleichen, damit kleiner oder versetzt geschriebene Zeichen zählen
     const a=bbox(us),b=bbox(exp);let k=Math.max(b.w,b.h)/Math.max(a.w,a.h);k=Math.min(1.6,Math.max(.6,k));
     us=us.map(s=>s.map(([x,y])=>[b.cx+(x-a.cx)*k,b.cy+(y-a.cy)*k]));
@@ -452,10 +464,10 @@ function checkChar(user,data,S){
   m.sort((a,b)=>a.k-b.k);
   let maxJ=-1;
   for(const p of m){const r=res[p.k];r.ok=true;r.j=p.j;
-    if(p.j<maxJ){r.ok=false;issues.push(`Strich ${p.j+1}: falsche Reihenfolge`)}else maxJ=p.j;
-    if(p.rev){r.ok=false;issues.push(`Strich ${p.j+1}: falsche Richtung`)}}
-  E.forEach((_,j)=>{if(!ej.has(j))issues.push(`Strich ${j+1} fehlt oder falsche Form`)});
-  U.forEach((_,k)=>{if(!uk.has(k))issues.push(`Ein Strich zu viel oder falsche Form`)});
+    if(p.j<maxJ){r.ok=false;issues.push({t:`Strich ${p.j+1}: falsche Reihenfolge (als ${p.k+1}. geschrieben)`,j:p.j,k:p.k})}else maxJ=p.j;
+    if(p.rev){r.ok=false;issues.push({t:`Strich ${p.j+1}: falsche Richtung`,j:p.j,k:p.k})}}
+  E.forEach((_,j)=>{if(!ej.has(j))issues.push({t:`Strich ${j+1} fehlt oder falsche Form`,j})});
+  U.forEach((_,k)=>{if(!uk.has(k))issues.push({t:`Dein ${k+1}. Strich passt zu keinem Strich`,k})});
   return {issues,res,n:exp.length};
 }
 function levelOf(i,c){return S.set.help&&c.st==='new'?0:1}
@@ -532,15 +544,30 @@ function renderWrite(){
 function suggest(){if(cur.gave)return 1;if(cur.check&&cur.check.every(r=>!r))return null;if(cur.mist===0&&!cur.hint)return 3;if(cur.mist<=2)return 2;return 1}
 function mineHtml(){
   if(!cur.strokes||!cur.strokes.some(s=>s.length))return '';
-  const chars=(cur.n.hz.match(CJK)||[]),S0=cur.S,A=Math.min(140,S0),k=A/S0;
-  const ok=css('--ok'),bad=css('--red');
+  const chars=(cur.n.hz.match(CJK)||[]),S0=cur.S,A=Math.min(chars.length>2?150:200,S0),k=A/S0;
+  const ok=css('--ok'),bad=css('--red'),blue=css('--blue');
   const boxes=chars.map((ch,i)=>{const d=cur.data[i],r=cur.check&&cur.check[i];
     const ol=d?outlineSvg(d,A,'olc'):'';
-    const lines=cur.strokes[i].map((s,q)=>{const col=!r?css('--ink'):r.res[q]&&r.res[q].ok?ok:bad;return `<polyline points="${s.map(([x,y])=>(x*k).toFixed(1)+','+(y*k).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="${Math.max(1.5,S.set.pen*A/300)}" stroke-linecap="round" stroke-linejoin="round"/>`}).join('');
-    return `<div class="mine-b" style="width:${A}px;height:${A}px;background-image:${gridBg()}">${ol}<svg width="${A}" height="${A}" style="position:absolute;left:0;top:0">${lines}</svg></div>`}).join('');
-  const iss=(cur.check||[]).flatMap((r,i)=>r?r.issues.map(t=>(chars.length>1?chars[i]+' · ':'')+t):[]);
-  const head=cur.check&&cur.check.some(r=>r)?(iss.length?`${iss.length} Fehler`:'Alles richtig ✓'):'Vergleiche selbst';
-  return `<div class="mine"><div class="mine-h">Deine Schrift · <b class="${!(cur.check&&cur.check.some(r=>r))?'':iss.length?'bad':'good'}">${head}</b></div><div class="mine-r">${boxes}</div>${iss.length?`<ul class="iss">${[...new Set(iss)].map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</div>`;
+    const arrows=d?d.medians.map((m,j)=>{const pts=m.map(([x,y])=>toScreen(x,y,A));return `<polyline class="arr" data-j="${j}" points="${pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}" fill="none" stroke="${blue}" stroke-width="3" stroke-linecap="round" marker-end="url(#ah${i})"/><circle class="arr" data-j="${j}" cx="${pts[0][0].toFixed(1)}" cy="${pts[0][1].toFixed(1)}" r="5" fill="${blue}"/>`}).join(''):'';
+    const lines=cur.strokes[i].map((s,q)=>{const col=!r?css('--ink'):r.res[q]&&r.res[q].ok?ok:bad;return `<polyline class="us" data-k="${q}" points="${s.map(([x,y])=>(x*k).toFixed(1)+','+(y*k).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="${Math.max(1.5,S.set.pen*A/300)}" stroke-linecap="round" stroke-linejoin="round"/>`}).join('');
+    return `<div class="mine-b" id="mb${i}" style="width:${A}px;height:${A}px;background-image:${gridBg()}">${ol}<svg width="${A}" height="${A}" style="position:absolute;left:0;top:0"><defs><marker id="ah${i}" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="${blue}"/></marker></defs>${lines}${arrows}</svg></div>`}).join('');
+  const iss=[];(cur.check||[]).forEach((r,i)=>{if(r)r.issues.forEach(x=>iss.push({...x,i,t:(chars.length>1?chars[i]+' · ':'')+x.t}))});
+  const head=cur.check&&cur.check.some(r=>r)?(iss.length?`${iss.length} Fehler – antippen zum Anzeigen`:'Alles richtig ✓'):'Vergleiche selbst';
+  return `<div class="mine"><div class="mine-h">Deine Schrift · <b class="${!(cur.check&&cur.check.some(r=>r))?'':iss.length?'bad':'good'}">${head}</b></div><div class="mine-r">${boxes}</div>${iss.length?`<div class="iss">${iss.map(x=>`<button data-i="${x.i}" data-j="${x.j??''}" data-k="${x.k??''}">${esc(x.t)}</button>`).join('')}</div><div class="mine-l" id="mine-l"></div>`:''}</div>`;
+}
+function bindMine(){
+  const box=document.querySelector('.iss');if(!box)return;
+  box.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+    const on=b.classList.contains('on');
+    document.querySelectorAll('.iss button').forEach(x=>x.classList.remove('on'));
+    document.querySelectorAll('.mine-b .hl,.mine-b .hlu,.mine-b .arr.show').forEach(x=>x.classList.remove('hl','hlu','show'));
+    if(on){$('mine-l').textContent='';return}
+    b.classList.add('on');const mb=$('mb'+b.dataset.i);const j=b.dataset.j,k=b.dataset.k;
+    if(j!==''){mb.querySelectorAll(`.olc path[data-j="${j}"]`).forEach(x=>x.classList.add('hl'));mb.querySelectorAll(`.arr[data-j="${j}"]`).forEach(x=>x.classList.add('show'))}
+    if(k!=='')mb.querySelectorAll(`.us[data-k="${k}"]`).forEach(x=>x.classList.add('hlu'));
+    $('mine-l').innerHTML=(j!==''?'<span class="lg-a">● richtiger Strich mit Richtung</span>':'')+(k!==''?'<span class="lg-u">● dein Strich</span>':'');
+    mb.scrollIntoView({block:'nearest',behavior:'smooth'});
+  };
 }
 function renderAnswer(sug){
   document.body.classList.remove('writing');
@@ -554,6 +581,7 @@ function renderAnswer(sug){
   <div class="tags"><span class="tag">${esc(n.deck)}</span><span class="tag">${c.dir===0?'Deutsch → Chinesisch':'Chinesisch → Deutsch'}</span>${(n.flag||[]).map(f=>`<span class="tag">${esc(f)}</span>`).join('')}</div></div>
   <div class="rate">${[1,2,3,4].map(g=>`<button class="r${g}${sug===g?' sug':''}" data-g="${g}">${['','Nochmal','Schwer','Gut','Einfach'][g]}<small>${fmtIvl(o[g])}</small></button>`).join('')}</div>`;
   document.querySelectorAll('.rate button').forEach(b=>b.onclick=()=>answer(+b.dataset.g,o));
+  bindMine();bindEx();
   if(chars.length&&chars.length<=6)loadHW().then(HW=>{const box=$('s-str');if(!box)return;chars.forEach((ch,k)=>{const d=document.createElement('div');box.appendChild(d);const w=HW.create(d,ch,{width:76,height:76,padding:5,showOutline:true,strokeColor:css('--red'),outlineColor:css('--line'),strokeAnimationSpeed:1.2,delayBetweenStrokes:200,charDataLoader:loader});if(c.dir===1||cur.mist||cur.gave)setTimeout(()=>w.animateCharacter(),k*1200);d.onclick=()=>w.animateCharacter()})}).catch(()=>{});
   window.scrollTo(0,0);
 }
@@ -637,7 +665,7 @@ function openNote(i,edit){
   ${cs.map(({c})=>`<h3 style="margin:16px 0 4px">${c.dir===0?'Deutsch → Chinesisch (schreiben)':'Chinesisch → Deutsch'}</h3><dl class="kv"><dt>Status</dt><dd>${stName[c.st]}</dd>${c.st==='review'?`<dt>Fällig</dt><dd>${fmtDate(c.due)}${c.due<=t?' (fällig)':''}</dd><dt>Intervall</dt><dd>${Math.max(1,c.due-c.last)} Tage</dd>`:''}${c.s!=null?`<dt>Stabilität</dt><dd>${c.s<1?'< 1':Math.round(c.s)} Tage</dd><dt>Schwierigkeit</dt><dd>${Math.round((c.d-1)/9*100)} %</dd>`:''}<dt>Fehlversuche</dt><dd>${c.lapses||0}</dd></dl>`).join('')}
   <p class="mute" style="font-size:13px">${logs.length} Wiederholungen insgesamt</p>
   <div class="btns"><button class="btn2" id="n-edit">Bearbeiten</button>${S.edits[i]?'<button class="btn2" id="n-rev">Änderungen verwerfen</button>':''}</div>`;
-  $('sheet').classList.add('op');
+  $('sheet').classList.add('op');bindEx();
   if(edit){$('e-cancel').onclick=()=>openNote(i);$('e-save').onclick=()=>{const ex=[[ $('e-ex0').value.trim(),$('e-ex1').value.trim(),$('e-ex2').value.trim()],...(NOTES[i].ex||[]).slice(1)];S.edits[i]={u:Date.now(),hz:$('e-hz').value.trim()||NOTES[i].hz,py:$('e-py').value.trim(),de:$('e-de').value.trim(),ex,tip:$('e-tip').value.split('\n').map(s=>s.trim()).filter(Boolean)};save();toast('Gespeichert');dirty();openNote(i);drawBrowse()}}
   else{$('n-x').onclick=closeSheet;$('n-edit').onclick=()=>openNote(i,true);if($('n-rev'))$('n-rev').onclick=()=>{S.edits[i]={_del:1,u:Date.now()};save();dirty();openNote(i);drawBrowse()}}
 }
@@ -702,7 +730,7 @@ function drawMore(){
   drawSync();$('m-ver').textContent='App-Version '+APPV;
   $('m-new').value=S.set.newPerDay;
   $('m-ret').innerHTML=[0.8,0.85,0.87,0.9,0.92,0.95,0.97].map(r=>`<option value="${r}" ${r===S.set.ret?'selected':''}>${Math.round(r*100)} %</option>`).join('');
-  $('m-write').checked=S.set.write;$('m-help').checked=S.set.help;$('m-penonly').checked=S.set.penOnly;$('m-box').value=S.set.box;$('m-boxv').textContent=S.set.box+' px';$('m-grid').innerHTML=Object.entries(GRIDS).map(([k,v])=>`<option value="${k}" ${k===S.set.grid?'selected':''}>${v[0]}</option>`).join('');$('m-gridprev').style.backgroundImage=gridBg();$('m-pen').value=S.set.pen;$('m-penprev').querySelector('path').setAttribute('stroke-width',S.set.pen);
+  $('m-write').checked=S.set.write;$('m-help').checked=S.set.help;$('m-penonly').checked=S.set.penOnly;$('m-expy').checked=S.set.exPy;$('m-box').value=S.set.box;$('m-boxv').textContent=S.set.box+' px';$('m-grid').innerHTML=Object.entries(GRIDS).map(([k,v])=>`<option value="${k}" ${k===S.set.grid?'selected':''}>${v[0]}</option>`).join('');$('m-gridprev').style.backgroundImage=gridBg();$('m-pen').value=S.set.pen;$('m-penprev').querySelector('path').setAttribute('stroke-width',S.set.pen);
   $('m-info').textContent=`${S.log.length} Wiederholungen in der App · ${Object.keys(S.edits).length} bearbeitete Karten`;
 }
 $('m-new').onchange=e=>{S.set.newPerDay=Math.max(0,Math.min(200,+e.target.value||0));save()};
@@ -710,6 +738,7 @@ $('m-ret').onchange=e=>{S.set.ret=+e.target.value;save()};
 $('m-write').onchange=e=>{S.set.write=e.target.checked;save()};
 $('m-help').onchange=e=>{S.set.help=e.target.checked;save()};
 $('m-penonly').onchange=e=>{S.set.penOnly=e.target.checked;save()};
+$('m-expy').onchange=e=>{S.set.exPy=e.target.checked;save()};
 $('m-box').oninput=e=>{S.set.box=+e.target.value;$('m-boxv').textContent=S.set.box+' px';save()};
 $('m-grid').onchange=e=>{S.set.grid=e.target.value;$('m-gridprev').style.backgroundImage=gridBg();save()};
 $('m-pen').oninput=e=>{S.set.pen=+e.target.value;$('m-penprev').querySelector('path').setAttribute('stroke-width',S.set.pen);save()};
@@ -719,7 +748,7 @@ $('m-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const 
 $('m-reset').onclick=async()=>{if(!await ask('Wirklich den gesamten Fortschritt in der App löschen? Der Stand aus Anki bleibt erhalten.'))return;const now=Date.now();const c={};for(const k in S.cards)c[k]={_base:1,u:now};S={...S,cards:c,logDel:[...S.logDel,...S.log.map(l=>l[0]+'|'+l[1]+'|'+l[2])],log:[],mist:{},intro:{day:0,n:0,notes:[]}};save();dirty();drawMore();toast('Zurückgesetzt')};
 
 // ---------- Synchronisation über GitHub ----------
-const APPV='16.12. 10:20';
+const APPV='16.12. 10:40';
 const SKEY='hanzi-trainer-sync';
 let SY={};try{SY=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
 const saveSY=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}};
