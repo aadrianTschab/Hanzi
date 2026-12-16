@@ -129,6 +129,12 @@ body.writing{overscroll-behavior:none}
 .strokes div{border:1px solid var(--line);border-radius:8px;cursor:pointer}
 .ex{background:var(--card);border-radius:12px;padding:14px 16px;margin:12px 0}
 .ex .z{font-size:clamp(24px,6.5vw,30px);line-height:1.4}.ex .p{color:var(--mute);font-size:17px;margin-top:2px}.ex .d{font-size:17px;margin-top:4px}
+.says{display:inline-flex;gap:6px;align-items:center;flex:none}
+.say{width:44px;height:44px;min-height:0;border-radius:50%;background:var(--red);color:#fff;font-size:16px;display:grid;place-items:center;padding:0}
+.say.slow{width:36px;height:36px;background:var(--bg);color:var(--red);border:2px solid var(--red);font-size:12px;font-weight:700}
+.say.on{outline:3px solid var(--ink);outline-offset:2px}
+.hzr{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.exr{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .ex .p{display:none}.ex.py-on .p{display:block}
 .ex .pyb{font-size:14px;font-weight:600;color:var(--red);min-height:32px;padding:0 10px 0 0}
 .ex.py-on .pyb{display:none}
@@ -242,6 +248,10 @@ table.t th:first-child,table.t td:first-child{text-align:left}
 <div class="set"><label for="m-box">Kästchengröße</label><div style="display:flex;align-items:center;gap:12px"><input id="m-box" type="range" min="120" max="460" step="10" style="flex:1;accent-color:var(--red);padding:0;background:none;border:0"><span id="m-boxv" class="mute" style="width:4.5em;text-align:right"></span></div><span class="h">Bei mehreren Zeichen werden die Kästchen bei Bedarf kleiner, damit alle nebeneinander passen.</span></div>
 <div class="set"><label for="m-grid">Hilfsmuster im Kästchen</label><div style="display:flex;align-items:center;gap:12px"><select id="m-grid" style="flex:1"></select><div id="m-gridprev" style="width:64px;height:64px;border:2px solid var(--line);border-radius:10px;background:var(--bg) no-repeat center/100% 100%;flex:none"></div></div></div>
 <div class="set"><label for="m-pen">Strichstärke</label><div style="display:flex;align-items:center;gap:12px"><input id="m-pen" type="range" min="2" max="14" step="1" style="flex:1;accent-color:var(--red);padding:0;background:none;border:0"><svg id="m-penprev" width="90" height="36" viewBox="0 0 90 36"><path d="M8 26 C 30 6, 55 30, 82 10" fill="none" stroke="var(--red)" stroke-linecap="round"/></svg></div></div>
+<h3>Aussprache</h3>
+<div class="set"><label for="m-voice">Stimme</label><select id="m-voice"></select><span class="h" id="m-vinfo"></span></div>
+<div class="set"><label for="m-rate">Tempo</label><div style="display:flex;align-items:center;gap:12px"><input id="m-rate" type="range" min="0.5" max="1.2" step="0.05" style="flex:1;accent-color:var(--red);padding:0;background:none;border:0"><span id="m-ratev" class="mute" style="width:3.5em;text-align:right"></span><button class="say" id="m-test" data-say="我们一起学习中文吧。" aria-label="Probe">▶</button></div></div>
+<div class="sw"><span><b>Beim Aufdecken automatisch vorlesen</b><br><span class="mute" style="font-size:13px">Spricht die Vokabel, sobald die Antwort erscheint.</span></span><input type="checkbox" id="m-auto"></div>
 <h3>Synchronisieren</h3>
 <p class="mute" style="font-size:14px;margin:0">Gleicht deinen Fortschritt über ein privates GitHub-Repository zwischen iPhone und iPad ab. Einstellungen wie Kästchengröße bleiben pro Gerät.</p>
 <div id="sy-off"><div class="set"><label for="sy-repo">Repository</label><input id="sy-repo" placeholder="aadrianTschab/hanzi-daten" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
@@ -273,7 +283,7 @@ const ask=(txt)=>new Promise(res=>{$('dlg-t').textContent=txt;$('dlg').classList
 const DATA=JSON.parse($('deck').textContent);
 const NOTES=DATA.notes, BASE=DATA.cards, DECKS=DATA.decks;
 const KEY='hanzi-trainer-v1';
-let S={v:1,cards:{},log:[],logDel:[],edits:{},mist:{},intro:{day:0,n:0,notes:[]},set:{newPerDay:20,ret:0.9,write:true,help:true,pen:5,penOnly:false,box:300,grid:'mi',exPy:false,dotFilter:true}};
+let S={v:1,cards:{},log:[],logDel:[],edits:{},mist:{},intro:{day:0,n:0,notes:[]},set:{newPerDay:20,ret:0.9,write:true,help:true,pen:5,penOnly:false,box:300,grid:'mi',exPy:false,dotFilter:true,voice:'',rate:.85,autoSay:false}};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1){S={...S,...s,set:{...S.set,...(s.set||{})}}}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Speichern fehlgeschlagen – bitte Sicherung herunterladen.')}};
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
@@ -404,8 +414,23 @@ function markPy(sent,py){
   return esc(sent);
 }
 function bindEx(){document.querySelectorAll('.ex .pyb').forEach(b=>b.onclick=()=>b.parentNode.classList.toggle('py-on'))}
+// ---------- Sprachausgabe ----------
+const TTS='speechSynthesis' in window;let zhVoices=[];
+const loadVoices=()=>{if(!TTS)return;zhVoices=speechSynthesis.getVoices().filter(v=>/^zh/i.test(v.lang)).sort((a,b)=>(/CN/i.test(b.lang)-/CN/i.test(a.lang))||(/(Premium|Enhanced|Optimiert)/i.test(b.name)-/(Premium|Enhanced|Optimiert)/i.test(a.name)))};
+if(TTS){loadVoices();speechSynthesis.onvoiceschanged=()=>{loadVoices();if($('v-more').style.display!=='none')drawVoice()}}
+const pickVoice=()=>zhVoices.find(v=>v.name===S.set.voice)||zhVoices[0]||null;
+const sayTxt=t=>String(t).replace(/…+|\.\.\.+/g,'，').replace(/^[，\s]+|[，\s]+$/g,'');
+function speak(t,slow,btn){
+  if(!TTS){toast('Vorlesen wird hier nicht unterstützt');return}
+  speechSynthesis.cancel();document.querySelectorAll('.say.on').forEach(x=>x.classList.remove('on'));
+  const u=new SpeechSynthesisUtterance(sayTxt(t));u.lang='zh-CN';const v=pickVoice();if(v)u.voice=v;
+  u.rate=S.set.rate*(slow?.6:1);if(btn){btn.classList.add('on');u.onend=u.onerror=()=>btn.classList.remove('on')}
+  speechSynthesis.speak(u);
+}
+const sayBtns=t=>`<span class="says"><button class="say" data-say="${esc(t)}" aria-label="Anhören">▶</button><button class="say slow" data-say="${esc(t)}" data-slow="1" aria-label="Langsam anhören">½</button></span>`;
+document.addEventListener('click',e=>{const b=e.target.closest('.say');if(b){e.preventDefault();speak(b.dataset.say,!!b.dataset.slow,b)}});
 const tipHtml=n=>{const t=(n.tip||[]).filter(Boolean);return t.length?`<div class="tip">${markZh(t[0],'')}${t.slice(1).map(x=>`<span class="exp">${esc(x)}</span>`).join('')}</div>`:''};
-const exHtml=n=>(n.ex||[]).filter(e=>e&&e[0]).map(e=>`<div class="ex${S.set.exPy?' py-on':''}"><div class="z zh">${markZh(e[0],n.hz)}</div><button class="pyb">Pinyin</button><div class="p">${markPy(e[1]||'',n.py)}</div><div class="d">${esc(e[2])}</div></div>`).join('');
+const exHtml=n=>(n.ex||[]).filter(e=>e&&e[0]).map(e=>`<div class="ex${S.set.exPy?' py-on':''}"><div class="exr"><div class="z zh">${markZh(e[0],n.hz)}</div>${sayBtns(e[0])}</div><button class="pyb">Pinyin</button><div class="p">${markPy(e[1]||'',n.py)}</div><div class="d">${esc(e[2])}</div></div>`).join('');
 
 // ---------- Lernen ----------
 let cur=null; // {i,c,n,shownAt,mist,hint,gave,writers}
@@ -432,7 +457,7 @@ function showNext(ahead){
 function renderRead(){
   document.body.classList.remove('writing');
   const {n}=cur;
-  $('s-body').innerHTML=`<div class="q-label">Bedeutung?</div><div class="hz-big zh">${esc(n.hz)}</div><div class="show"><button class="btn" id="s-show">Antwort zeigen</button></div>`;
+  $('s-body').innerHTML=`<div class="q-label">Bedeutung?</div><div class="hz-big zh">${esc(n.hz)}</div><div style="display:flex;justify-content:center">${sayBtns(n.hz)}</div><div class="show"><button class="btn" id="s-show">Antwort zeigen</button></div>`;
   $('s-show').onclick=()=>renderAnswer(null);
 }
 // ---- freies Schreiben + Prüfung am Ende ----
@@ -582,7 +607,7 @@ function renderAnswer(sug){
   document.body.classList.remove('writing');
   const {n,c}=cur;const o=outcomes(c);const chars=(n.hz.match(CJK)||[]);
   const exs=(n.ex||[]).filter(e=>e&&e[0]);
-  $('s-body').innerHTML=`<div class="ans"><div class="hz zh">${esc(n.hz)}</div><div class="py">${esc(n.py)}</div><div class="de">${esc(n.de)}</div>
+  $('s-body').innerHTML=`<div class="ans"><div class="hzr"><div class="hz zh">${esc(n.hz)}</div>${sayBtns(n.hz)}</div><div class="py">${esc(n.py)}</div><div class="de">${esc(n.de)}</div>
   ${c.dir===0?mineHtml():''}${c.dir===0&&S.set.write&&(n.hz.match(CJK)||[]).length?`<div class="again"><button class="btn2" id="s-again">✎ Nochmal zeichnen</button>${cur.practice?'<span class="mute">Übung – Bewertung unverändert</span>':''}</div>`:''}
   <div class="strokes" id="s-str"></div>
   ${exHtml(n)}
@@ -591,6 +616,7 @@ function renderAnswer(sug){
   <div class="rate">${[1,2,3,4].map(g=>`<button class="r${g}${sug===g?' sug':''}" data-g="${g}">${['','Nochmal','Schwer','Gut','Einfach'][g]}<small>${fmtIvl(o[g])}</small></button>`).join('')}</div>`;
   document.querySelectorAll('.rate button').forEach(b=>b.onclick=()=>answer(+b.dataset.g,o));
   bindMine();bindEx();
+  if(S.set.autoSay)setTimeout(()=>speak(n.hz),250);
   if($('s-again'))$('s-again').onclick=()=>{cur.saved={strokes:cur.strokes,data:cur.data,check:cur.check,S:cur.S};cur.practice=true;renderWrite()};
   if(chars.length&&chars.length<=6)loadHW().then(HW=>{const box=$('s-str');if(!box)return;chars.forEach((ch,k)=>{const d=document.createElement('div');box.appendChild(d);const w=HW.create(d,ch,{width:76,height:76,padding:5,showOutline:true,strokeColor:css('--red'),outlineColor:css('--line'),strokeAnimationSpeed:1.2,delayBetweenStrokes:200,charDataLoader:loader});if(c.dir===1||cur.mist||cur.gave)setTimeout(()=>w.animateCharacter(),k*1200);d.onclick=()=>w.animateCharacter()})}).catch(()=>{});
   window.scrollTo(0,0);
@@ -668,7 +694,7 @@ function openNote(i,edit){
   <label>Beispielsatz</label><input id="e-ex0" value="${esc((n.ex[0]||[])[0])}"><label>Beispiel Pinyin</label><input id="e-ex1" value="${esc((n.ex[0]||[])[1])}"><label>Beispiel Deutsch</label><input id="e-ex2" value="${esc((n.ex[0]||[])[2])}">
   <label>Grammatik-Hinweis</label><textarea id="e-tip" rows="2">${esc((n.tip||[]).join('\n'))}</textarea>
   <div class="btns" style="justify-content:flex-end"><button class="btn2" id="e-cancel">Abbrechen</button><button class="btn" id="e-save">Speichern</button></div></div>`:
-  `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div class="zh" style="font-size:56px;line-height:1.1">${esc(n.hz)}</div><div style="color:var(--red);font-size:20px;font-weight:600">${esc(n.py)}</div></div><button class="btn2" id="n-x">Schließen</button></div>
+  `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div style="display:flex;align-items:center;gap:12px"><div class="zh" style="font-size:56px;line-height:1.1">${esc(n.hz)}</div>${sayBtns(n.hz)}</div><div style="color:var(--red);font-size:20px;font-weight:600">${esc(n.py)}</div></div><button class="btn2" id="n-x">Schließen</button></div>
   <div style="font-size:18px;margin:6px 0">${esc(n.de)}</div>
   ${exHtml(n)}
   ${tipHtml(n)}
@@ -737,8 +763,14 @@ function drawStats(){
 }
 
 // ---------- Mehr ----------
+function drawVoice(){
+  $('m-voice').innerHTML=zhVoices.length?zhVoices.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`).join(''):'<option value="">Keine chinesische Stimme gefunden</option>';
+  const v=pickVoice();if(v)$('m-voice').value=v.name;
+  $('m-vinfo').textContent=zhVoices.length?'Neue Stimmen: Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Chinesisch. Danach die App neu öffnen.':'Lade unter Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen eine chinesische Stimme.';
+  $('m-rate').value=S.set.rate;$('m-ratev').textContent=(+S.set.rate).toFixed(2).replace('.',',')+'×';$('m-auto').checked=S.set.autoSay;
+}
 function drawMore(){
-  drawSync();$('m-ver').textContent='App-Version '+APPV;
+  drawSync();drawVoice();$('m-ver').textContent='App-Version '+APPV;
   $('m-new').value=S.set.newPerDay;
   $('m-ret').innerHTML=[0.8,0.85,0.87,0.9,0.92,0.95,0.97].map(r=>`<option value="${r}" ${r===S.set.ret?'selected':''}>${Math.round(r*100)} %</option>`).join('');
   $('m-write').checked=S.set.write;$('m-help').checked=S.set.help;$('m-penonly').checked=S.set.penOnly;$('m-dot').checked=S.set.dotFilter;$('m-expy').checked=S.set.exPy;$('m-box').value=S.set.box;$('m-boxv').textContent=S.set.box+' px';$('m-grid').innerHTML=Object.entries(GRIDS).map(([k,v])=>`<option value="${k}" ${k===S.set.grid?'selected':''}>${v[0]}</option>`).join('');$('m-gridprev').style.backgroundImage=gridBg();$('m-pen').value=S.set.pen;$('m-penprev').querySelector('path').setAttribute('stroke-width',S.set.pen);
@@ -749,6 +781,9 @@ $('m-ret').onchange=e=>{S.set.ret=+e.target.value;save()};
 $('m-write').onchange=e=>{S.set.write=e.target.checked;save()};
 $('m-help').onchange=e=>{S.set.help=e.target.checked;save()};
 $('m-penonly').onchange=e=>{S.set.penOnly=e.target.checked;save()};
+$('m-voice').onchange=e=>{S.set.voice=e.target.value;save();speak('你好，我们一起学习中文吧。')};
+$('m-rate').oninput=e=>{S.set.rate=+e.target.value;$('m-ratev').textContent=S.set.rate.toFixed(2).replace('.',',')+'×';save()};
+$('m-auto').onchange=e=>{S.set.autoSay=e.target.checked;save()};
 $('m-dot').onchange=e=>{S.set.dotFilter=e.target.checked;save()};
 $('m-expy').onchange=e=>{S.set.exPy=e.target.checked;save()};
 $('m-box').oninput=e=>{S.set.box=+e.target.value;$('m-boxv').textContent=S.set.box+' px';save()};
@@ -760,7 +795,7 @@ $('m-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const 
 $('m-reset').onclick=async()=>{if(!await ask('Wirklich den gesamten Fortschritt in der App löschen? Der Stand aus Anki bleibt erhalten.'))return;const now=Date.now();const c={};for(const k in S.cards)c[k]={_base:1,u:now};S={...S,cards:c,logDel:[...S.logDel,...S.log.map(l=>l[0]+'|'+l[1]+'|'+l[2])],log:[],mist:{},intro:{day:0,n:0,notes:[]}};save();dirty();drawMore();toast('Zurückgesetzt')};
 
 // ---------- Synchronisation über GitHub ----------
-const APPV='16.12. 11:00';
+const APPV='16.12. 11:25';
 const SKEY='hanzi-trainer-sync';
 let SY={};try{SY=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
 const saveSY=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}};
