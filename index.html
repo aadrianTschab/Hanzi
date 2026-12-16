@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hanzi">
@@ -13,13 +13,14 @@
 <title>Hanzi-Trainer</title>
 <meta name="claude:search" content="Eine Karteikarten-App zum Chinesischlernen: Zeichen werden mit dem Finger direkt auf der Karte geschrieben und Strich für Strich geprüft, mit Strichfolge-Hilfen, die mit der Zeit verschwinden. Wiederholung nach FSRS mit vier Knöpfen wie in Anki, Stapelstatistiken mit Kalender, Vorschau und Behaltensquote sowie eine durchsuchbare Kartenliste. Weiß, Tusche-Schwarz und Zinnoberrot.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1/style.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700;900&family=Schibsted+Grotesk:wght@400;600;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#131111);--ink:light-dark(#1b1a19,#eeeae6);--mute:light-dark(#6d6862,#a39d96);--red:light-dark(#cf2e1d,#ff6a55);--tint:light-dark(#fcebe8,#2c1815);--line:light-dark(#e6e2dd,#2d2a27);--card:light-dark(#f6f4f1,#1c1a18);--ok:light-dark(#1d7a4f,#5fd39a);--hard:light-dark(#b26a00,#f0a73a);--blue:light-dark(#2457a6,#7aa7ff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-.zh{font-family:"Noto Serif SC","STKaiti","Kaiti SC","Songti SC",serif}
+.zh{font-family:"LXGW WenKai","Kaiti SC","STKaiti","KaiTi","Noto Serif SC",serif;font-weight:400}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:10px}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
@@ -89,7 +90,7 @@ body.studying nav.tabs{display:none}
 .de-big{text-align:center;font-size:clamp(24px,6vw,32px);font-weight:700;line-height:1.25;margin:6px 0 4px}
 .pyh{display:flex;justify-content:center}
 .pyh button{color:var(--red);font-weight:600;font-size:15px}
-.hz-big{text-align:center;font-size:clamp(64px,20vw,110px);font-weight:700;line-height:1.15;margin:24px 0 10px;word-break:keep-all}
+.hz-big{text-align:center;font-size:clamp(64px,20vw,110px);font-weight:400;line-height:1.15;margin:24px 0 10px;word-break:keep-all}
 .boxes{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:14px 0 6px}
 .box{position:relative;border:2px solid var(--line);border-radius:12px;background:var(--bg) no-repeat center/100% 100%;touch-action:none}
 .box.act{border-color:var(--red)}
@@ -99,6 +100,8 @@ body.studying nav.tabs{display:none}
 .ols path{fill:var(--line)}
 .olc path{fill:var(--line);opacity:.8}
 .box canvas{touch-action:none}
+#v-study,.boxes,.box{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.writing{overscroll-behavior:none}
 .mine{background:var(--card);border-radius:12px;padding:10px 12px;margin:12px 0}
 .mine-h{font-size:14px;color:var(--mute);margin-bottom:8px}
 .mine-h .bad{color:var(--red)}.mine-h .good{color:var(--ok)}
@@ -111,7 +114,7 @@ body.studying nav.tabs{display:none}
 .wrow button{border:1px solid var(--line);font-weight:600;padding:0 14px;font-size:15px}
 .paper{text-align:center;background:var(--card);border-radius:12px;padding:14px;margin:12px 0;color:var(--mute)}
 .ans{margin-top:10px;border-top:3px solid var(--ink);padding-top:12px}
-.ans .hz{font-size:clamp(44px,13vw,72px);font-weight:700;line-height:1.15;text-align:center}
+.ans .hz{font-size:clamp(48px,14vw,80px);font-weight:400;line-height:1.15;text-align:center}
 .ans .py{text-align:center;color:var(--red);font-size:22px;font-weight:600}
 .ans .de{text-align:center;font-size:18px;margin-bottom:6px}
 .strokes{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px 0}
@@ -148,7 +151,7 @@ body.studying nav.tabs{display:none}
 .chips button{border:1px solid var(--line);border-radius:20px;padding:0 12px;font-size:14px;font-weight:600;min-height:36px}
 .chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .row{display:grid;grid-template-columns:5.2em minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);width:100%;text-align:left;border-radius:0}
-.row .z{font-size:22px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.row .z{font-size:24px;font-weight:400;line-height:1.2;overflow-wrap:anywhere}
 .row .m{font-size:14px}.row .m b{color:var(--red);font-weight:600}
 .row .s{font-size:12px;color:var(--mute);text-align:right;white-space:nowrap}
 .sheet{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.35);display:none;align-items:flex-end}
@@ -413,6 +416,7 @@ function showNext(ahead){
   if(c.dir===0)renderWrite();else renderRead();
 }
 function renderRead(){
+  document.body.classList.remove('writing');
   const {n}=cur;
   $('s-body').innerHTML=`<div class="q-label">Bedeutung?</div><div class="hz-big zh">${esc(n.hz)}</div><div class="show"><button class="btn" id="s-show">Antwort zeigen</button></div>`;
   $('s-show').onclick=()=>renderAnswer(null);
@@ -474,17 +478,39 @@ function renderWrite(){
   cur.S=S0;cur.strokes=chars.map(()=>[]);cur.data=chars.map(()=>null);let lastBox=0;
   wrap.innerHTML=chars.map((ch,k)=>`<div class="box" id="bx${k}" style="width:${S0+4}px;height:${S0+4}px;background-image:${gridBg()}"><div class="ol" id="ol${k}"></div><canvas id="cv${k}" width="${S0}" height="${S0}" style="position:absolute;left:0;top:0;width:${S0}px;height:${S0}px"></canvas></div>`).join('');
   const ink=css('--red'),dpr=window.devicePixelRatio||1;
-  const redraw=k=>{const cv=$('cv'+k);if(!cv)return;const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,S0,S0);g.strokeStyle=ink;g.lineWidth=S.set.pen*S0/300;g.lineCap='round';g.lineJoin='round';
+  const lw=()=>S.set.pen*S0/300;
+  const prep=g=>{g.setTransform(dpr,0,0,dpr,0,0);g.strokeStyle=ink;g.lineWidth=lw();g.lineCap='round';g.lineJoin='round'};
+  const redraw=k=>{const cv=$('cv'+k);if(!cv)return;const g=cv.getContext('2d');prep(g);g.clearRect(0,0,S0,S0);
     cur.strokes[k].forEach(s=>{g.beginPath();s.forEach(([x,y],q)=>q?g.lineTo(x,y):g.moveTo(x,y));if(s.length===1)g.lineTo(s[0][0]+.1,s[0][1]);g.stroke()})};
+  const stop=e=>{e.preventDefault()};
   chars.forEach((ch,k)=>{
-    const cv=$('cv'+k);cv.width=S0*dpr;cv.height=S0*dpr;
-    let drawing=null;
-    const pt=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
-    cv.addEventListener('pointerdown',e=>{if(S.set.penOnly&&e.pointerType!=='pen')return;e.preventDefault();cv.setPointerCapture(e.pointerId);drawing=[pt(e)];cur.strokes[k].push(drawing);lastBox=k;redraw(k)});
-    cv.addEventListener('pointermove',e=>{if(!drawing)return;e.preventDefault();const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];evs.forEach(v=>drawing.push(pt(v)));redraw(k)});
-    const end=()=>{drawing=null};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+    const cv=$('cv'+k);cv.width=S0*dpr;cv.height=S0*dpr;const g=cv.getContext('2d');
+    let drawing=null,pid=null,rect=null;
+    const pt=e=>[e.clientX-rect.left,e.clientY-rect.top];
+    const end=e=>{if(e&&pid!==null&&e.pointerId!==pid)return;drawing=null;pid=null};
+    cv.addEventListener('pointerdown',e=>{
+      if(S.set.penOnly&&e.pointerType!=='pen')return;
+      if(drawing&&pid!==e.pointerId)return; // zweiter Finger/Handballen während eines Strichs
+      e.preventDefault();rect=cv.getBoundingClientRect();
+      try{cv.setPointerCapture(e.pointerId)}catch(x){}
+      pid=e.pointerId;drawing=[pt(e)];cur.strokes[k].push(drawing);lastBox=k;
+      prep(g);g.beginPath();g.moveTo(drawing[0][0],drawing[0][1]);g.lineTo(drawing[0][0]+.1,drawing[0][1]);g.stroke();
+    });
+    cv.addEventListener('pointermove',e=>{
+      if(!drawing||e.pointerId!==pid)return;
+      // Stift schwebt nur (abgehoben) → Strich beenden
+      if(e.buttons===0||(e.pointerType==='pen'&&e.pressure===0)){end(e);return}
+      e.preventDefault();
+      const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+      prep(g);g.beginPath();let p=drawing[drawing.length-1];g.moveTo(p[0],p[1]);
+      for(const v of evs){const q=pt(v);drawing.push(q);g.lineTo(q[0],q[1])}
+      g.stroke();
+    });
+    ['pointerup','pointercancel','lostpointercapture'].forEach(t=>cv.addEventListener(t,end));
+    ['touchstart','touchmove','touchend','dblclick','contextmenu','selectstart','gesturestart'].forEach(t=>cv.addEventListener(t,stop,{passive:false}));
     redraw(k);
   });
+  document.body.classList.add('writing');
   const myI=cur.i;
   Promise.all(chars.map(ch=>charData(ch).catch(()=>null))).then(ds=>{
     if(!cur||cur.i!==myI)return;cur.data=ds;
@@ -517,6 +543,7 @@ function mineHtml(){
   return `<div class="mine"><div class="mine-h">Deine Schrift · <b class="${!(cur.check&&cur.check.some(r=>r))?'':iss.length?'bad':'good'}">${head}</b></div><div class="mine-r">${boxes}</div>${iss.length?`<ul class="iss">${[...new Set(iss)].map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</div>`;
 }
 function renderAnswer(sug){
+  document.body.classList.remove('writing');
   const {n,c}=cur;const o=outcomes(c);const chars=(n.hz.match(CJK)||[]);
   const exs=(n.ex||[]).filter(e=>e&&e[0]);
   $('s-body').innerHTML=`<div class="ans"><div class="hz zh">${esc(n.hz)}</div><div class="py">${esc(n.py)}</div><div class="de">${esc(n.de)}</div>
@@ -550,7 +577,7 @@ $('s-undo').onclick=()=>{
   const c=card(u.i),nn=note(c.n);cur={i:u.i,c,n:nn,shownAt:Date.now(),mist:0,hint:false,gave:false,writers:[]};
   updCnt();if(c.dir===0)renderWrite();else renderRead();
 };
-function quit(){document.body.classList.remove('studying');cur=null;show('home');sync(true)}
+function quit(){document.body.classList.remove('studying','writing');cur=null;show('home');sync(true)}
 $('s-quit').onclick=quit;
 
 // ---------- Übersicht ----------
@@ -602,7 +629,7 @@ function openNote(i,edit){
   <label>Beispielsatz</label><input id="e-ex0" value="${esc((n.ex[0]||[])[0])}"><label>Beispiel Pinyin</label><input id="e-ex1" value="${esc((n.ex[0]||[])[1])}"><label>Beispiel Deutsch</label><input id="e-ex2" value="${esc((n.ex[0]||[])[2])}">
   <label>Grammatik-Hinweis</label><textarea id="e-tip" rows="2">${esc((n.tip||[]).join('\n'))}</textarea>
   <div class="btns" style="justify-content:flex-end"><button class="btn2" id="e-cancel">Abbrechen</button><button class="btn" id="e-save">Speichern</button></div></div>`:
-  `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div class="zh" style="font-size:52px;font-weight:700;line-height:1.1">${esc(n.hz)}</div><div style="color:var(--red);font-size:20px;font-weight:600">${esc(n.py)}</div></div><button class="btn2" id="n-x">Schließen</button></div>
+  `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div class="zh" style="font-size:56px;line-height:1.1">${esc(n.hz)}</div><div style="color:var(--red);font-size:20px;font-weight:600">${esc(n.py)}</div></div><button class="btn2" id="n-x">Schließen</button></div>
   <div style="font-size:18px;margin:6px 0">${esc(n.de)}</div>
   ${exHtml(n)}
   ${tipHtml(n)}
@@ -692,7 +719,7 @@ $('m-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const 
 $('m-reset').onclick=async()=>{if(!await ask('Wirklich den gesamten Fortschritt in der App löschen? Der Stand aus Anki bleibt erhalten.'))return;const now=Date.now();const c={};for(const k in S.cards)c[k]={_base:1,u:now};S={...S,cards:c,logDel:[...S.logDel,...S.log.map(l=>l[0]+'|'+l[1]+'|'+l[2])],log:[],mist:{},intro:{day:0,n:0,notes:[]}};save();dirty();drawMore();toast('Zurückgesetzt')};
 
 // ---------- Synchronisation über GitHub ----------
-const APPV='16.12. 09:25';
+const APPV='16.12. 10:20';
 const SKEY='hanzi-trainer-sync';
 let SY={};try{SY=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
 const saveSY=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}};
@@ -756,6 +783,9 @@ function drawSync(){
 $('sy-con').onclick=async()=>{const repo=$('sy-repo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,''),tok=$('sy-tok').value.trim();if(!/^[\w.-]+\/[\w.-]+$/.test(repo))return toast('Repository als Name/Repo angeben');if(!tok)return toast('Token fehlt');SY={repo,tok};saveSY();$('sy-tok').value='';drawSync();await sync(false)};
 $('sy-now').onclick=()=>sync(false);
 $('sy-dis').onclick=async()=>{if(!await ask('Synchronisation auf diesem Gerät trennen? Der Token wird hier gelöscht, dein Fortschritt bleibt erhalten.'))return;SY={};saveSY();drawSync()};
+
+document.addEventListener('touchmove',e=>{if(document.body.classList.contains('writing')&&S.set.penOnly){const t=e.touches[0];if(!t||t.touchType!=='stylus')e.preventDefault()}},{passive:false});
+document.addEventListener('dblclick',e=>{if(document.body.classList.contains('studying'))e.preventDefault()},{passive:false});
 
 // ---------- Navigation ----------
 function show(v){['home','study','browse','stats','more'].forEach(x=>$('v-'+x).style.display=x===v?'block':'none');document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='home')drawHome();if(v==='browse')drawBrowse();if(v==='stats')drawStats();if(v==='more')drawMore();window.scrollTo(0,0)}
