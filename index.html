@@ -720,7 +720,7 @@ async function ghPut(obj,sha){
 const syncPart=()=>({v:1,cards:S.cards,log:S.log,logDel:S.logDel,edits:S.edits,mist:S.mist,intro:S.intro});
 function mergeIn(R){
   if(!R)return;
-  const newer=(a,b)=>((b&&b.u)||0)>((a&&a.u)||0)?b:a;
+  const newer=(a,b)=>!a?b:!b?a:((b.u||0)!==(a.u||0)?((b.u||0)>(a.u||0)?b:a):((b.last||0)>(a.last||0)?b:a));
   for(const k in R.cards||{})S.cards[k]=newer(S.cards[k],R.cards[k]);
   for(const k in R.edits||{})S.edits[k]=newer(S.edits[k],R.edits[k]);
   const del=new Set([...(S.logDel||[]),...(R.logDel||[])]);S.logDel=[...del];
