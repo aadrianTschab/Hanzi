@@ -416,7 +416,7 @@ function markPy(sent,py){
 function bindEx(){document.querySelectorAll('.ex .pyb').forEach(b=>b.onclick=()=>b.parentNode.classList.toggle('py-on'))}
 // ---------- Sprachausgabe ----------
 const TTS='speechSynthesis' in window;let zhVoices=[];
-const loadVoices=()=>{if(!TTS)return;zhVoices=speechSynthesis.getVoices().filter(v=>/^zh/i.test(v.lang)).sort((a,b)=>(/CN/i.test(b.lang)-/CN/i.test(a.lang))||(/(Premium|Enhanced|Optimiert)/i.test(b.name)-/(Premium|Enhanced|Optimiert)/i.test(a.name)))};
+let allVoices=[];const loadVoices=()=>{if(!TTS)return;allVoices=speechSynthesis.getVoices();zhVoices=allVoices.filter(v=>/^(zh|cmn|yue)/i.test(v.lang)||/^(Han|Tingting|Ting-Ting|Lili|Li-Mu|Yu-shu|Shasha|Meijia|Sinji)\b/i.test(v.name)).sort((a,b)=>(/CN/i.test(b.lang)-/CN/i.test(a.lang))||(/(Premium|Enhanced|Optimiert)/i.test(b.name)-/(Premium|Enhanced|Optimiert)/i.test(a.name)))};
 if(TTS){loadVoices();speechSynthesis.onvoiceschanged=()=>{loadVoices();if($('v-more').style.display!=='none')drawVoice()}}
 const pickVoice=()=>zhVoices.find(v=>v.name===S.set.voice)||zhVoices[0]||null;
 const sayTxt=t=>String(t).replace(/…+|\.\.\.+/g,'，').replace(/^[，\s]+|[，\s]+$/g,'');
@@ -766,7 +766,7 @@ function drawStats(){
 function drawVoice(){
   $('m-voice').innerHTML=zhVoices.length?zhVoices.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`).join(''):'<option value="">Keine chinesische Stimme gefunden</option>';
   const v=pickVoice();if(v)$('m-voice').value=v.name;
-  $('m-vinfo').textContent=zhVoices.length?'Neue Stimmen: Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Chinesisch. Danach die App neu öffnen.':'Lade unter Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen eine chinesische Stimme.';
+  $('m-vinfo').textContent=`Gefunden: ${zhVoices.length} chinesische von ${allVoices.length} Stimmen auf diesem Gerät. `+(zhVoices.length?'Neue Stimmen: Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Chinesisch. Danach die App ganz schließen und neu öffnen.':'Lade unter Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen eine chinesische Stimme.');
   $('m-rate').value=S.set.rate;$('m-ratev').textContent=(+S.set.rate).toFixed(2).replace('.',',')+'×';$('m-auto').checked=S.set.autoSay;
 }
 function drawMore(){
@@ -795,7 +795,7 @@ $('m-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const 
 $('m-reset').onclick=async()=>{if(!await ask('Wirklich den gesamten Fortschritt in der App löschen? Der Stand aus Anki bleibt erhalten.'))return;const now=Date.now();const c={};for(const k in S.cards)c[k]={_base:1,u:now};S={...S,cards:c,logDel:[...S.logDel,...S.log.map(l=>l[0]+'|'+l[1]+'|'+l[2])],log:[],mist:{},intro:{day:0,n:0,notes:[]}};save();dirty();drawMore();toast('Zurückgesetzt')};
 
 // ---------- Synchronisation über GitHub ----------
-const APPV='16.12. 11:25';
+const APPV='16.12. 11:35';
 const SKEY='hanzi-trainer-sync';
 let SY={};try{SY=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
 const saveSY=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}};
