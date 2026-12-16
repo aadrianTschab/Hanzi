@@ -234,6 +234,7 @@ table.t th:first-child,table.t td:first-child{text-align:left}
 </style>
 <section id="v-stats">
 <h2>Statistik</h2>
+<div class="chips" id="st-decks"></div>
 <div id="st-body"></div>
 </section>
 
@@ -793,18 +794,21 @@ $('sheet').onclick=e=>{if(e.target.id==='sheet')closeSheet()};
 // ---------- Statistik ----------
 const allLog=()=>DATA.revlog.concat(S.log);
 function bars(arr,cols,h){const mx=Math.max(1,...arr.map(a=>a.reduce((x,y)=>x+y,0)));return `<div class="bars" style="height:${h||140}px">${arr.map(a=>`<div class="b">${a.map((v,k)=>`<i style="height:${v/mx*100}%;background:${cols[k]}"></i>`).join('')}</div>`).join('')}</div>`}
+let stDeck='';
 function drawStats(){
-  const L=allLog(),t=today(),now=Date.now();
+  $('st-decks').innerHTML=['',...DECKS].map(d=>`<button class="${d===stDeck?'on':''}" data-d="${esc(d)}">${d?esc(d):'Alle Stapel'}</button>`).join('');
+  const inDeck=i=>!stDeck||NOTES[BASE[i].n].deck===stDeck;
+  const L=allLog().filter(l=>BASE[l[0]]&&inDeck(l[0])),t=today(),now=Date.now();
   const dOf=s=>dayOf(s*1000);
   const td=L.filter(l=>dOf(l[1])===t);
   const tdT=td.reduce((a,l)=>a+l[6],0)/600;
   const rv=td.filter(l=>l[3]===1);
   const byDay={};L.forEach(l=>{const d=dOf(l[1]);byDay[d]=(byDay[d]||0)+1});
   let streak=0;for(let d=byDay[t]?t:t-1;byDay[d];d--)streak++;
-  const first=Math.min(...Object.keys(byDay).map(Number));const span=t-first+1;const studied=Object.keys(byDay).length;
+  const first=Object.keys(byDay).length?Math.min(...Object.keys(byDay).map(Number)):t;const span=t-first+1;const studied=Object.keys(byDay).length;
   const totT=L.reduce((a,l)=>a+l[6],0)/36000;
   // Kartenzahlen
-  let cN=0,cL=0,cY=0,cM=0;const cs=BASE.map((_,i)=>card(i));
+  let cN=0,cL=0,cY=0,cM=0;const cs=BASE.map((_,i)=>i).filter(inDeck).map(card);
   cs.forEach(c=>{if(c.st==='new')cN++;else if(c.st!=='review')cL++;else if(c.due-c.last>=21)cM++;else cY++});
   const tot=cs.length;
   // Vorschau
@@ -826,7 +830,8 @@ function drawStats(){
   const weeks=26,startD=t-((new Date(dayStart(t)+12*36e5).getDay()+6)%7)-(weeks-1)*7;const mxd=Math.max(1,...Object.values(byDay));
   let hm='';for(let d=startD;d<=t;d++){const v=byDay[d]||0;hm+=`<i title="${fmtDate(d)}: ${v}" style="${v?`background:var(--red);opacity:${(.25+.75*Math.min(1,v/mxd)).toFixed(2)}`:''}"></i>`}
   // Schreibfehler
-  const ms=Object.entries(S.mist).filter(([,v])=>v[0]>0).sort((a,b)=>b[1][0]/b[1][1]-a[1][0]/a[1][1]).slice(0,16);
+  const dz=stDeck?new Set(NOTES.filter(n=>n.deck===stDeck).flatMap(n=>n.hz.match(/[\u3400-\u9fff]/g)||[])):null;
+  const ms=Object.entries(S.mist).filter(([ch,v])=>v[0]>0&&(!dz||dz.has(ch))).sort((a,b)=>b[1][0]/b[1][1]-a[1][0]/a[1][1]).slice(0,16);
   const col=['var(--blue)','#7fbf9b','var(--ok)','var(--red)'];
   $('st-body').innerHTML=`
   <div class="kpi"><div><b>${td.length}</b><span>Wiederholungen heute</span></div><div><b>${Math.round(tdT)} Min</b><span>Lernzeit heute</span></div><div><b>${pct(rv)}</b><span>Richtig heute (Wiederh.)</span></div><div><b>${streak} T</b><span>Streak</span></div></div>
@@ -842,6 +847,8 @@ function drawStats(){
   <h3>Tageszeit (90 Tage)</h3>${bars(hr.map(h=>[h[0]]),['var(--blue)'],100)}<div class="axis"><span>0 Uhr</span><span>12 Uhr</span><span>23 Uhr</span></div><p class="mute" style="font-size:13px;margin:4px 0 0">Beste Stunde: ${(()=>{const b=hr.map((h,k)=>[h[0]>=20?h[1]/h[0]:0,k]).sort((a,b)=>b[0]-a[0])[0];return b[0]?b[1]+' Uhr ('+Math.round(b[0]*100)+' % richtig)':'–'})()}</p>
   <h3>Schreibfehler</h3>${ms.length?`<div class="mist">${ms.map(([ch,v])=>`<div><b>${esc(ch)}</b><span>${v[0]} Fehler / ${v[1]}×</span></div>`).join('')}</div>`:'<p class="mute">Noch keine Daten – kommt, sobald du in der App schreibst.</p>'}`;
 }
+
+$('st-decks').onclick=e=>{const b=e.target.closest('button');if(b){stDeck=b.dataset.d;drawStats()}};
 
 // ---------- Mehr ----------
 function drawVoice(){
@@ -876,7 +883,7 @@ $('m-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const 
 $('m-reset').onclick=async()=>{if(!await ask('Wirklich den gesamten Fortschritt in der App löschen? Der Stand aus Anki bleibt erhalten.'))return;const now=Date.now();const c={};for(const k in S.cards)c[k]={_base:1,u:now};S={...S,cards:c,logDel:[...S.logDel,...S.log.map(l=>l[0]+'|'+l[1]+'|'+l[2])],log:[],mist:{},intro:{day:0,n:0,notes:[]}};save();dirty();drawMore();toast('Zurückgesetzt')};
 
 // ---------- Synchronisation über GitHub ----------
-const APPV='16.12. 14:35';
+const APPV='16.12. 18:30';
 const SKEY='hanzi-trainer-sync';
 let SY={};try{SY=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
 const saveSY=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}};
