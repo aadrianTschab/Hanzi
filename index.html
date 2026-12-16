@@ -238,7 +238,7 @@ table.t th:first-child,table.t td:first-child{text-align:left}
 <p class="mute" id="m-info" style="font-size:13px"></p>
 <h3>Zurücksetzen</h3>
 <div class="btns"><button class="btn2" id="m-reset">Fortschritt in der App löschen</button></div>
-<p class="note">Schreiben: Du zeichnest das ganze Zeichen frei, „Prüfen“ vergleicht danach Form, Reihenfolge und Richtung jedes Strichs. FSRS-5 mit Standardparametern. Lernstand aus deiner Anki-Geschichte berechnet (Stand des Exports). Strichdaten: Hanzi Writer / Make Me a Hanzi.</p>
+<p class="note" id="m-ver"></p><p class="note">Schreiben: Du zeichnest das ganze Zeichen frei, „Prüfen“ vergleicht danach Form, Reihenfolge und Richtung jedes Strichs. FSRS-5 mit Standardparametern. Lernstand aus deiner Anki-Geschichte berechnet (Stand des Exports). Strichdaten: Hanzi Writer / Make Me a Hanzi.</p>
 </section>
 </main>
 
@@ -672,7 +672,7 @@ function drawStats(){
 
 // ---------- Mehr ----------
 function drawMore(){
-  drawSync();
+  drawSync();$('m-ver').textContent='App-Version '+APPV;
   $('m-new').value=S.set.newPerDay;
   $('m-ret').innerHTML=[0.8,0.85,0.87,0.9,0.92,0.95,0.97].map(r=>`<option value="${r}" ${r===S.set.ret?'selected':''}>${Math.round(r*100)} %</option>`).join('');
   $('m-write').checked=S.set.write;$('m-help').checked=S.set.help;$('m-penonly').checked=S.set.penOnly;$('m-box').value=S.set.box;$('m-boxv').textContent=S.set.box+' px';$('m-grid').innerHTML=Object.entries(GRIDS).map(([k,v])=>`<option value="${k}" ${k===S.set.grid?'selected':''}>${v[0]}</option>`).join('');$('m-gridprev').style.backgroundImage=gridBg();$('m-pen').value=S.set.pen;$('m-penprev').querySelector('path').setAttribute('stroke-width',S.set.pen);
@@ -692,6 +692,7 @@ $('m-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const 
 $('m-reset').onclick=async()=>{if(!await ask('Wirklich den gesamten Fortschritt in der App löschen? Der Stand aus Anki bleibt erhalten.'))return;const now=Date.now();const c={};for(const k in S.cards)c[k]={_base:1,u:now};S={...S,cards:c,logDel:[...S.logDel,...S.log.map(l=>l[0]+'|'+l[1]+'|'+l[2])],log:[],mist:{},intro:{day:0,n:0,notes:[]}};save();dirty();drawMore();toast('Zurückgesetzt')};
 
 // ---------- Synchronisation über GitHub ----------
+const APPV='16.12. 09:25';
 const SKEY='hanzi-trainer-sync';
 let SY={};try{SY=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
 const saveSY=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}};
@@ -750,7 +751,7 @@ function setSyncSt(t){const el=$('sy-st');if(el)el.textContent=t}
 function drawSync(){
   const on=!!(SY.tok&&SY.repo);$('sy-off').style.display=on?'none':'';$('sy-on').style.display=on?'':'none';
   if(!on){$('sy-repo').value=SY.repo||'aadrianTschab/hanzi-daten';return}
-  setSyncSt(syncing?'Synchronisiere …':SY.err?'⚠ '+SY.err:SY.last?`Verbunden mit ${SY.repo} · zuletzt ${new Date(SY.last).toLocaleString('de-AT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`:'Verbunden, noch nicht synchronisiert');
+  setSyncSt(syncing?'Synchronisiere …':SY.err?'⚠ '+SY.err:SY.last?`Verbunden mit ${SY.repo} · zuletzt ${new Date(SY.last).toLocaleString('de-AT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${Object.keys(S.cards).length} Kartenstände, ${S.log.length} Wiederholungen in der App`:'Verbunden, noch nicht synchronisiert');
 }
 $('sy-con').onclick=async()=>{const repo=$('sy-repo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,''),tok=$('sy-tok').value.trim();if(!/^[\w.-]+\/[\w.-]+$/.test(repo))return toast('Repository als Name/Repo angeben');if(!tok)return toast('Token fehlt');SY={repo,tok};saveSY();$('sy-tok').value='';drawSync();await sync(false)};
 $('sy-now').onclick=()=>sync(false);
