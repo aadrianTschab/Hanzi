@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hörprobe – Hanzi-Trainer</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1/style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#131111);--ink:light-dark(#1b1a19,#eeeae6);--mute:light-dark(#6d6862,#a39d96);--red:light-dark(#cf2e1d,#ff6a55);--tint:light-dark(#fcebe8,#2c1815);--line:light-dark(#e6e2dd,#2d2a27);--card:light-dark(#f6f4f1,#1c1a18)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:18px 16px 60px}
+h1{font-size:clamp(28px,7vw,40px);line-height:1.05;margin:8px 0 6px}
+.zh{font-family:"LXGW WenKai","Kaiti SC","STKaiti",serif}
+button,select,input{font:inherit;color:inherit}
+.ctl{background:var(--card);border-radius:12px;padding:12px 14px;display:grid;gap:10px;margin:14px 0}
+.ctl label{font-weight:600;font-size:14px}
+.ctl select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;font-size:16px}
+.row{display:flex;align-items:center;gap:12px}
+.row input{flex:1;accent-color:var(--red)}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0}
+.w{display:flex;align-items:center;gap:14px}
+.w .hz{font-size:44px;line-height:1.1}
+.w .py{color:var(--red);font-weight:600;font-size:18px}
+.w .de{color:var(--mute);font-size:15px}
+.ex{background:var(--card);border-radius:10px;padding:10px 12px;margin-top:10px;display:flex;gap:12px;align-items:flex-start}
+.ex .z{font-size:24px;line-height:1.35}
+.ex .d{font-size:15px;color:var(--mute)}
+.play{flex:none;width:48px;height:48px;border-radius:50%;border:0;background:var(--red);color:#fff;font-size:18px;cursor:pointer;display:grid;place-items:center}
+.play.slow{background:var(--bg);color:var(--red);border:2px solid var(--red);width:40px;height:40px;font-size:13px;font-weight:700}
+.play.on{outline:3px solid var(--ink);outline-offset:2px}
+.btns{display:flex;flex-direction:column;gap:6px;align-items:center}
+.note{font-size:14px;color:var(--mute)}
+.tip{border:2px solid var(--red);background:var(--tint);border-radius:12px;padding:10px 14px;font-size:15px;margin-top:18px}
+.warn{color:var(--red);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>Hörprobe</h1>
+<p class="note" style="margin:0">So würden Vokabeln und Beispielsätze in der App klingen. Tippe auf ▶ (normal) oder „½“ (langsam).</p>
+
+<div class="ctl">
+<div><label for="voice">Stimme</label><select id="voice"></select><div class="note" id="vinfo"></div></div>
+<div><label for="rate">Tempo</label><div class="row"><input id="rate" type="range" min="0.5" max="1.2" step="0.05" value="0.85"><span id="ratev" class="note" style="width:3.5em;text-align:right"></span></div></div>
+</div>
+
+<div id="cards"></div>
+
+<div class="tip"><b>Bessere Stimmen:</b> iPhone und iPad haben mehrere chinesische Stimmen, manche sind deutlich natürlicher, müssen aber erst geladen werden: <b>Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Chinesisch (China)</b> → z. B. eine Stimme mit „Optimiert“ oder „Premium“ laden. Danach diese Seite neu öffnen, die Stimme erscheint dann oben in der Auswahl.</div>
+</main>
+<script>
+{
+const C=[{"hz": "都", "py": "dōu", "de": "alle, allesamt", "ex": ["我们都是学生。", "Wǒmen dōu shì xuésheng.", "Wir sind alle Studenten."]}, {"hz": "比较", "py": "bǐjiào", "de": "relativ, ziemlich", "ex": ["广东菜比较清淡。", "Guǎngdōng cài bǐjiào qīngdàn.", "Kantonesisches Essen ist relativ leicht."]}, {"hz": "打算", "py": "dǎsuàn", "de": "planen; Plan", "ex": ["假期你有什么打算？", "Jiàqī nǐ yǒu shénme dǎsuàn?", "Was hast du in den Ferien vor?"]}, {"hz": "想法", "py": "xiǎngfǎ", "de": "Idee, Meinung", "ex": ["我们俩的想法一样。", "Wǒmen liǎ de xiǎngfǎ yíyàng.", "Wir beide haben dieselbe Idee."]}, {"hz": "因为", "py": "yīnwèi", "de": "weil", "ex": ["因为我感冒了，所以不能去上课。", "Yīnwèi wǒ gǎnmào le, suǒyǐ bù néng qù shàngkè.", "Weil ich erkältet bin, kann ich nicht zum Unterricht."]}, {"hz": "一边…一边…", "py": "yìbiān … yìbiān …", "de": "gleichzeitig … und …", "ex": ["他一边吃饭一边看电视。", "Tā yìbiān chī fàn yìbiān kàn diànshì.", "Er isst und schaut dabei fern."]}];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('cards').innerHTML=C.map((c,i)=>`<div class="card"><div class="w"><div class="btns"><button class="play" data-t="w${i}" aria-label="Vokabel anhören">▶</button><button class="play slow" data-t="w${i}" data-s="1" aria-label="langsam">½</button></div><div><div class="hz zh">${esc(c.hz)}</div><div class="py">${esc(c.py)}</div><div class="de">${esc(c.de)}</div></div></div>
+<div class="ex"><div class="btns"><button class="play" data-t="e${i}" aria-label="Satz anhören">▶</button><button class="play slow" data-t="e${i}" data-s="1" aria-label="langsam">½</button></div><div><div class="z zh">${esc(c.ex[0])}</div><div class="d">${esc(c.ex[2])}</div></div></div></div>`).join('');
+const txt=t=>{const c=C[+t.slice(1)];return (t[0]==='w'?c.hz:c.ex[0]).replace(/…+/g,'，').replace(/^，|，$/g,'')};
+let voices=[];
+const load=()=>{voices=speechSynthesis.getVoices().filter(v=>/^zh/i.test(v.lang)).sort((a,b)=>(/CN/i.test(b.lang)-/CN/i.test(a.lang))||(/(Premium|Enhanced|Optimiert)/i.test(b.name)-/(Premium|Enhanced|Optimiert)/i.test(a.name)));
+  const keep=$('voice').value;
+  $('voice').innerHTML=voices.length?voices.map((v,i)=>`<option value="${i}">${esc(v.name)} (${esc(v.lang)})</option>`).join(''):'<option>Keine chinesische Stimme gefunden</option>';
+  if(keep&&voices[+keep])$('voice').value=keep;
+  $('vinfo').innerHTML=voices.length?`${voices.length} chinesische Stimme(n) auf diesem Gerät`:'<span class="warn">Auf diesem Gerät ist keine chinesische Stimme installiert – siehe Hinweis unten.</span>';
+};
+if('speechSynthesis' in window){load();speechSynthesis.onvoiceschanged=load}else $('vinfo').innerHTML='<span class="warn">Dieser Browser kann nicht vorlesen.</span>';
+const showRate=()=>$('ratev').textContent=(+$('rate').value).toFixed(2).replace('.',',')+'×';showRate();$('rate').oninput=showRate;
+document.addEventListener('click',e=>{const b=e.target.closest('.play');if(!b)return;
+  speechSynthesis.cancel();document.querySelectorAll('.play.on').forEach(x=>x.classList.remove('on'));
+  const u=new SpeechSynthesisUtterance(txt(b.dataset.t));u.lang='zh-CN';const v=voices[+$('voice').value];if(v)u.voice=v;
+  u.rate=+$('rate').value*(b.dataset.s?0.6:1);b.classList.add('on');u.onend=u.onerror=()=>b.classList.remove('on');speechSynthesis.speak(u)});
+}
+</script>
+</body>
+</html>
