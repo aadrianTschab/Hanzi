@@ -237,6 +237,7 @@ table.t th:first-child,table.t td:first-child{text-align:left}
 <div class="sw"><span><b>Auf der Karte schreiben</b><br><span class="mute" style="font-size:13px">Bei „Deutsch → Chinesisch“ schreibst du jedes Zeichen direkt auf der Karte.</span></span><input type="checkbox" id="m-write"></div>
 <div class="sw"><span><b>Umriss beim ersten Lernen</b><br><span class="mute" style="font-size:13px">Neue Zeichen zeigen beim ersten Mal den Umriss. Danach schreibst du immer frei.</span></span><input type="checkbox" id="m-help"></div>
 <div class="sw"><span><b>Pinyin bei Beispielsätzen sofort zeigen</b><br><span class="mute" style="font-size:13px">Aus: Pinyin erscheint erst nach Tipp auf „Pinyin“.</span></span><input type="checkbox" id="m-expy"></div>
+<div class="sw"><span><b>Versehentliche Punkte ignorieren</b><br><span class="mute" style="font-size:13px">Winzige Berührungen (kürzer als 2,5 % der Kästchenbreite) zählen nicht als Strich. Kurze Punkt-Striche wie in 小 bleiben erhalten.</span></span><input type="checkbox" id="m-dot"></div>
 <div class="sw"><span><b>Nur Apple Pencil</b><br><span class="mute" style="font-size:13px">Ein: nur der Stift schreibt, die Hand darf aufliegen. Aus: Finger und Stift.</span></span><input type="checkbox" id="m-penonly"></div>
 <div class="set"><label for="m-box">Kästchengröße</label><div style="display:flex;align-items:center;gap:12px"><input id="m-box" type="range" min="120" max="460" step="10" style="flex:1;accent-color:var(--red);padding:0;background:none;border:0"><span id="m-boxv" class="mute" style="width:4.5em;text-align:right"></span></div><span class="h">Bei mehreren Zeichen werden die Kästchen bei Bedarf kleiner, damit alle nebeneinander passen.</span></div>
 <div class="set"><label for="m-grid">Hilfsmuster im Kästchen</label><div style="display:flex;align-items:center;gap:12px"><select id="m-grid" style="flex:1"></select><div id="m-gridprev" style="width:64px;height:64px;border:2px solid var(--line);border-radius:10px;background:var(--bg) no-repeat center/100% 100%;flex:none"></div></div></div>
@@ -272,7 +273,7 @@ const ask=(txt)=>new Promise(res=>{$('dlg-t').textContent=txt;$('dlg').classList
 const DATA=JSON.parse($('deck').textContent);
 const NOTES=DATA.notes, BASE=DATA.cards, DECKS=DATA.decks;
 const KEY='hanzi-trainer-v1';
-let S={v:1,cards:{},log:[],logDel:[],edits:{},mist:{},intro:{day:0,n:0,notes:[]},set:{newPerDay:20,ret:0.9,write:true,help:true,pen:5,penOnly:false,box:300,grid:'mi',exPy:false}};
+let S={v:1,cards:{},log:[],logDel:[],edits:{},mist:{},intro:{day:0,n:0,notes:[]},set:{newPerDay:20,ret:0.9,write:true,help:true,pen:5,penOnly:false,box:300,grid:'mi',exPy:false,dotFilter:true}};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1){S={...S,...s,set:{...S.set,...(s.set||{})}}}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Speichern fehlgeschlagen – bitte Sicherung herunterladen.')}};
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
@@ -500,7 +501,11 @@ function renderWrite(){
     const cv=$('cv'+k);cv.width=S0*dpr;cv.height=S0*dpr;const g=cv.getContext('2d');
     let drawing=null,pid=null,rect=null;
     const pt=e=>[e.clientX-rect.left,e.clientY-rect.top];
-    const end=e=>{if(e&&pid!==null&&e.pointerId!==pid)return;drawing=null;pid=null};
+    const end=e=>{if(e&&pid!==null&&e.pointerId!==pid)return;
+      if(drawing&&S.set.dotFilter){ // versehentliche Punkte verwerfen: Gesamtlänge unter 2,5 % der Kästchenbreite
+        let L=0;for(let q=1;q<drawing.length;q++)L+=Math.hypot(drawing[q][0]-drawing[q-1][0],drawing[q][1]-drawing[q-1][1]);
+        if(L<Math.max(4,S0*.025)){const a=cur.strokes[k];const ix=a.lastIndexOf(drawing);if(ix>=0)a.splice(ix,1);redraw(k)}}
+      drawing=null;pid=null};
     cv.addEventListener('pointerdown',e=>{
       if(S.set.penOnly&&e.pointerType!=='pen')return;
       if(drawing&&pid!==e.pointerId)return; // zweiter Finger/Handballen während eines Strichs
@@ -735,7 +740,7 @@ function drawMore(){
   drawSync();$('m-ver').textContent='App-Version '+APPV;
   $('m-new').value=S.set.newPerDay;
   $('m-ret').innerHTML=[0.8,0.85,0.87,0.9,0.92,0.95,0.97].map(r=>`<option value="${r}" ${r===S.set.ret?'selected':''}>${Math.round(r*100)} %</option>`).join('');
-  $('m-write').checked=S.set.write;$('m-help').checked=S.set.help;$('m-penonly').checked=S.set.penOnly;$('m-expy').checked=S.set.exPy;$('m-box').value=S.set.box;$('m-boxv').textContent=S.set.box+' px';$('m-grid').innerHTML=Object.entries(GRIDS).map(([k,v])=>`<option value="${k}" ${k===S.set.grid?'selected':''}>${v[0]}</option>`).join('');$('m-gridprev').style.backgroundImage=gridBg();$('m-pen').value=S.set.pen;$('m-penprev').querySelector('path').setAttribute('stroke-width',S.set.pen);
+  $('m-write').checked=S.set.write;$('m-help').checked=S.set.help;$('m-penonly').checked=S.set.penOnly;$('m-dot').checked=S.set.dotFilter;$('m-expy').checked=S.set.exPy;$('m-box').value=S.set.box;$('m-boxv').textContent=S.set.box+' px';$('m-grid').innerHTML=Object.entries(GRIDS).map(([k,v])=>`<option value="${k}" ${k===S.set.grid?'selected':''}>${v[0]}</option>`).join('');$('m-gridprev').style.backgroundImage=gridBg();$('m-pen').value=S.set.pen;$('m-penprev').querySelector('path').setAttribute('stroke-width',S.set.pen);
   $('m-info').textContent=`${S.log.length} Wiederholungen in der App · ${Object.keys(S.edits).length} bearbeitete Karten`;
 }
 $('m-new').onchange=e=>{S.set.newPerDay=Math.max(0,Math.min(200,+e.target.value||0));save()};
@@ -743,6 +748,7 @@ $('m-ret').onchange=e=>{S.set.ret=+e.target.value;save()};
 $('m-write').onchange=e=>{S.set.write=e.target.checked;save()};
 $('m-help').onchange=e=>{S.set.help=e.target.checked;save()};
 $('m-penonly').onchange=e=>{S.set.penOnly=e.target.checked;save()};
+$('m-dot').onchange=e=>{S.set.dotFilter=e.target.checked;save()};
 $('m-expy').onchange=e=>{S.set.exPy=e.target.checked;save()};
 $('m-box').oninput=e=>{S.set.box=+e.target.value;$('m-boxv').textContent=S.set.box+' px';save()};
 $('m-grid').onchange=e=>{S.set.grid=e.target.value;$('m-gridprev').style.backgroundImage=gridBg();save()};
@@ -753,7 +759,7 @@ $('m-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const 
 $('m-reset').onclick=async()=>{if(!await ask('Wirklich den gesamten Fortschritt in der App löschen? Der Stand aus Anki bleibt erhalten.'))return;const now=Date.now();const c={};for(const k in S.cards)c[k]={_base:1,u:now};S={...S,cards:c,logDel:[...S.logDel,...S.log.map(l=>l[0]+'|'+l[1]+'|'+l[2])],log:[],mist:{},intro:{day:0,n:0,notes:[]}};save();dirty();drawMore();toast('Zurückgesetzt')};
 
 // ---------- Synchronisation über GitHub ----------
-const APPV='16.12. 10:50';
+const APPV='16.12. 10:55';
 const SKEY='hanzi-trainer-sync';
 let SY={};try{SY=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
 const saveSY=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}};
