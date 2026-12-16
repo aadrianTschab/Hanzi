@@ -696,7 +696,7 @@ const SKEY='hanzi-trainer-sync';
 let SY={};try{SY=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
 const saveSY=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}};
 let syncing=false,dirtyT=null;
-function dirty(){SY.dirty=true;saveSY();clearTimeout(dirtyT);if(SY.tok)dirtyT=setTimeout(()=>sync(true),60000)}
+function dirty(){SY.dirty=true;saveSY();clearTimeout(dirtyT);if(SY.tok)dirtyT=setTimeout(()=>sync(true),15000)}
 const b64e=str=>{const b=new TextEncoder().encode(str);let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)};
 const b64d=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,'')),c=>c.charCodeAt(0)));
 const ghUrl=()=>`https://api.github.com/repos/${SY.repo}/contents/fortschritt.json`;
@@ -732,7 +732,6 @@ function mergeIn(R){
 }
 async function sync(quiet){
   if(!SY.tok||!SY.repo||syncing)return;
-  if(quiet&&cur)return; // nicht mitten in einer Karte
   syncing=true;setSyncSt('Synchronisiere …');
   try{
     for(let tries=0;tries<3;tries++){
