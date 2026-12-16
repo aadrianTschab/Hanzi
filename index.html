@@ -135,6 +135,10 @@ body.writing{overscroll-behavior:none}
 .say.on{outline:3px solid var(--ink);outline-offset:2px}
 .hzr{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
 .exr{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.th{display:flex;flex-direction:column;align-items:inherit;gap:3px;margin:4px 0 2px}
+.th span{font-size:13px;font-weight:600;color:var(--hard);background:var(--card);border-radius:6px;padding:2px 8px;width:fit-content}
+.ans .th{align-items:center}
+.ex .th span{background:var(--bg)}
 .ex .p{display:none}.ex.py-on .p{display:block}
 .ex .pyb{font-size:14px;font-weight:600;color:var(--red);min-height:32px;padding:0 10px 0 0}
 .ex.py-on .pyb{display:none}
@@ -414,6 +418,58 @@ function markPy(sent,py){
   return esc(sent);
 }
 function bindEx(){document.querySelectorAll('.ex .pyb').forEach(b=>b.onclick=()=>b.parentNode.classList.toggle('py-on'))}
+// ---------- Tonänderungen (3+3, 一, 不) ----------
+const TM={'ā':1,'á':2,'ǎ':3,'à':4,'ē':1,'é':2,'ě':3,'è':4,'ī':1,'í':2,'ǐ':3,'ì':4,'ō':1,'ó':2,'ǒ':3,'ò':4,'ū':1,'ú':2,'ǔ':3,'ù':4,'ǖ':1,'ǘ':2,'ǚ':3,'ǜ':4};
+const TV='aeiouüvāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ';
+const SYL=new RegExp(`(?:zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])?[${TV}]+(?:ng(?![${TV}])|n(?![${TV}])|r(?![${TV}]))?`,'gi');
+const toneOf=s=>{for(const ch of s){const t=TM[ch.toLowerCase()];if(t)return t}return 0};
+const setTone=(s,t)=>{const base={'a':'āáǎà','e':'ēéěè','i':'īíǐì','o':'ōóǒò','u':'ūúǔù','ü':'ǖǘǚǜ'};
+  let out='';for(const ch of s){const lo=ch.toLowerCase();let done=false;
+    for(const b in base){const k=base[b].indexOf(lo);if(k>=0){let n=base[b][t-1];if(ch!==lo)n=n.toUpperCase();out+=n;done=true;break}}
+    if(!done)out+=ch}return out};
+// Pinyin in Abschnitte (zwischen Satzzeichen) und Silben zerlegen
+function sylls(py){
+  const parts=py.split(/[，。！？、,.!?;；:：“”"…\-–—()（）]+/);
+  return parts.map(p=>{const out=[];p.split(/\s+/).forEach((w,wi)=>{(w.replace(/'/g,' ').match(SYL)||[]).forEach(s=>out.push({s,t:toneOf(s),w:wi}))});return out});
+}
+function toneHints(hz,py){
+  if(!py)return [];
+  const H=[],add=h=>{if(!H.includes(h))H.push(h)};
+  const chars=(hz.match(/[㐀-鿿]/g)||[]);
+  const groups=sylls(py),flat=groups.flat();
+  // Zeichen ↔ Silben zuordnen (儿 als -r zählt nicht als eigene Silbe)
+  let map=null;
+  { const m=[];let si=0,ok=true;
+    for(let ci=0;ci<chars.length;ci++){
+      const ch=chars[ci];
+      if(ch==='儿'&&!(flat[si]&&/^er/i.test(flat[si].s))){continue}
+      if(!flat[si]){ok=false;break}
+      m.push([ch,flat[si]]);si++;
+    }
+    if(ok&&si===flat.length)map=m;
+  }
+  // Regel 1: 3 + 3
+  for(const g of groups){
+    for(let i=0;i<g.length-1;i++){
+      if(g[i].t===3&&g[i+1].t===3){
+        let j=i;while(j+1<g.length&&g[j+1].t===3)j++;
+        const run=g.slice(i,j+1);
+        const spoken=run.map((x,k)=>k<run.length-1?setTone(x.s,2):x.s).join(' ');
+        add(`3 + 3: ${run.map(x=>x.s).join(' ')} → gesprochen ${spoken}`+(run.length>2?' (bei drei 3. Tönen je nach Wortgruppe)':''));
+        i=j;
+      }
+    }
+  }
+  if(map){
+    for(const [ch,x] of map){
+      if(ch==='一'&&x.t===2)add('一 yī → yí (vor einem 4. Ton)');
+      if(ch==='一'&&x.t===4)add('一 yī → yì (vor einem 1., 2. oder 3. Ton)');
+      if(ch==='不'&&x.t===2)add('不 bù → bú (vor einem 4. Ton)');
+    }
+  }
+  return H;
+}
+const thHtml=(hz,py)=>{const h=toneHints(hz,py);return h.length?`<div class="th">${h.map(x=>`<span>Ton: ${esc(x)}</span>`).join('')}</div>`:''};
 // ---------- Sprachausgabe ----------
 const TTS='speechSynthesis' in window;let zhVoices=[];
 let allVoices=[];const loadVoices=()=>{if(!TTS)return;allVoices=speechSynthesis.getVoices();zhVoices=allVoices.filter(v=>/^(zh|cmn|yue)/i.test(v.lang)||/^(Han|Tingting|Ting-Ting|Lili|Li-Mu|Yu-shu|Shasha|Meijia|Sinji)\b/i.test(v.name));const q=v=>/premium/i.test(v.voiceURI+v.name)?2:/enhanced|optimiert/i.test(v.voiceURI+v.name)?1:0;const seen=new Set();zhVoices=zhVoices.filter(v=>!seen.has(v.voiceURI)&&seen.add(v.voiceURI)).sort((a,b)=>(/CN/i.test(b.lang)-/CN/i.test(a.lang))||(q(b)-q(a)))};
@@ -432,7 +488,7 @@ function speak(t,slow,btn){
 const sayBtns=t=>`<span class="says"><button class="say" data-say="${esc(t)}" aria-label="Anhören">▶</button><button class="say slow" data-say="${esc(t)}" data-slow="1" aria-label="Langsam anhören">½</button></span>`;
 document.addEventListener('click',e=>{const b=e.target.closest('.say');if(b){e.preventDefault();speak(b.dataset.say,!!b.dataset.slow,b)}});
 const tipHtml=n=>{const t=(n.tip||[]).filter(Boolean);return t.length?`<div class="tip">${markZh(t[0],'')}${t.slice(1).map(x=>`<span class="exp">${esc(x)}</span>`).join('')}</div>`:''};
-const exHtml=n=>(n.ex||[]).filter(e=>e&&e[0]).map(e=>`<div class="ex${S.set.exPy?' py-on':''}"><div class="exr"><div class="z zh">${markZh(e[0],n.hz)}</div>${sayBtns(e[0])}</div><button class="pyb">Pinyin</button><div class="p">${markPy(e[1]||'',n.py)}</div><div class="d">${esc(e[2])}</div></div>`).join('');
+const exHtml=n=>(n.ex||[]).filter(e=>e&&e[0]).map(e=>`<div class="ex${S.set.exPy?' py-on':''}"><div class="exr"><div class="z zh">${markZh(e[0],n.hz)}</div>${sayBtns(e[0])}</div><button class="pyb">Pinyin</button><div class="p">${markPy(e[1]||'',n.py)}${thHtml(e[0],e[1]||'')}</div><div class="d">${esc(e[2])}</div></div>`).join('');
 
 // ---------- Lernen ----------
 let cur=null; // {i,c,n,shownAt,mist,hint,gave,writers}
@@ -609,7 +665,7 @@ function renderAnswer(sug){
   document.body.classList.remove('writing');
   const {n,c}=cur;const o=outcomes(c);const chars=(n.hz.match(CJK)||[]);
   const exs=(n.ex||[]).filter(e=>e&&e[0]);
-  $('s-body').innerHTML=`<div class="ans"><div class="hzr"><div class="hz zh">${esc(n.hz)}</div>${sayBtns(n.hz)}</div><div class="py">${esc(n.py)}</div><div class="de">${esc(n.de)}</div>
+  $('s-body').innerHTML=`<div class="ans"><div class="hzr"><div class="hz zh">${esc(n.hz)}</div>${sayBtns(n.hz)}</div><div class="py">${esc(n.py)}</div>${thHtml(n.hz,n.py)}<div class="de">${esc(n.de)}</div>
   ${c.dir===0?mineHtml():''}${c.dir===0&&S.set.write&&(n.hz.match(CJK)||[]).length?`<div class="again"><button class="btn2" id="s-again">✎ Nochmal zeichnen</button>${cur.practice?'<span class="mute">Übung – Bewertung unverändert</span>':''}</div>`:''}
   <div class="strokes" id="s-str"></div>
   ${exHtml(n)}
@@ -696,7 +752,7 @@ function openNote(i,edit){
   <label>Beispielsatz</label><input id="e-ex0" value="${esc((n.ex[0]||[])[0])}"><label>Beispiel Pinyin</label><input id="e-ex1" value="${esc((n.ex[0]||[])[1])}"><label>Beispiel Deutsch</label><input id="e-ex2" value="${esc((n.ex[0]||[])[2])}">
   <label>Grammatik-Hinweis</label><textarea id="e-tip" rows="2">${esc((n.tip||[]).join('\n'))}</textarea>
   <div class="btns" style="justify-content:flex-end"><button class="btn2" id="e-cancel">Abbrechen</button><button class="btn" id="e-save">Speichern</button></div></div>`:
-  `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div style="display:flex;align-items:center;gap:12px"><div class="zh" style="font-size:56px;line-height:1.1">${esc(n.hz)}</div>${sayBtns(n.hz)}</div><div style="color:var(--red);font-size:20px;font-weight:600">${esc(n.py)}</div></div><button class="btn2" id="n-x">Schließen</button></div>
+  `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div style="display:flex;align-items:center;gap:12px"><div class="zh" style="font-size:56px;line-height:1.1">${esc(n.hz)}</div>${sayBtns(n.hz)}</div><div style="color:var(--red);font-size:20px;font-weight:600">${esc(n.py)}</div>${thHtml(n.hz,n.py)}</div><button class="btn2" id="n-x">Schließen</button></div>
   <div style="font-size:18px;margin:6px 0">${esc(n.de)}</div>
   ${exHtml(n)}
   ${tipHtml(n)}
@@ -797,7 +853,7 @@ $('m-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const 
 $('m-reset').onclick=async()=>{if(!await ask('Wirklich den gesamten Fortschritt in der App löschen? Der Stand aus Anki bleibt erhalten.'))return;const now=Date.now();const c={};for(const k in S.cards)c[k]={_base:1,u:now};S={...S,cards:c,logDel:[...S.logDel,...S.log.map(l=>l[0]+'|'+l[1]+'|'+l[2])],log:[],mist:{},intro:{day:0,n:0,notes:[]}};save();dirty();drawMore();toast('Zurückgesetzt')};
 
 // ---------- Synchronisation über GitHub ----------
-const APPV='16.12. 11:45';
+const APPV='16.12. 12:20';
 const SKEY='hanzi-trainer-sync';
 let SY={};try{SY=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
 const saveSY=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}};
