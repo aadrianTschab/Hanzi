@@ -114,6 +114,7 @@ body.writing{overscroll-behavior:none}
 .mine-b .arr{display:none}.mine-b .arr.show{display:inline}
 .olc path.hl{fill:var(--red);opacity:.35}
 .mine-b .us.hlu{stroke:var(--hard);stroke-width:7}
+.again{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0;font-size:13px}
 .mine-l{font-size:13px;color:var(--mute);margin-top:6px;display:flex;gap:14px;flex-wrap:wrap}
 .lg-a{color:var(--blue)}.lg-u{color:var(--hard)}
 .lvl{text-align:center;font-size:13px;color:var(--mute);min-height:20px}
@@ -478,7 +479,7 @@ function renderWrite(){
   const write=S.set.write&&chars.length>0;
   $('s-body').innerHTML=`<div class="q-label">Auf Chinesisch?</div><div class="de-big">${esc(n.de)}</div>
   <div class="pyh"><button id="s-py">Pinyin zeigen</button></div>
-  ${write?`<div class="boxes" id="s-boxes"></div><div class="lvl" id="s-lvl">${LVL[lvl]}</div>
+  ${write?`<div class="boxes" id="s-boxes"></div><div class="lvl" id="s-lvl">${cur.practice?'Übung: nochmal zeichnen – zählt nicht zur Bewertung':LVL[lvl]}</div>
   <div class="wrow"><button id="s-undoS">↶ Strich</button><button id="s-clear">Löschen</button><button id="s-hint">Umriss</button><button id="s-skip">Weiß nicht</button></div>
   <div class="show"><button class="btn" id="s-check">Prüfen</button></div>`:
   `<div class="paper">Schreib das Wort auf Papier oder in Gedanken.</div><div class="show"><button class="btn" id="s-show">Antwort zeigen</button></div>`}`;
@@ -532,10 +533,12 @@ function renderWrite(){
   $('s-undoS').onclick=()=>{const k=cur.strokes[lastBox].length?lastBox:cur.strokes.findLastIndex(s=>s.length);if(k>=0){cur.strokes[k].pop();redraw(k)}};
   $('s-clear').onclick=()=>{cur.strokes.forEach((s,k)=>{s.length=0;redraw(k)})};
   $('s-hint').onclick=()=>{cur.hint=true;cur.data.forEach((d,k)=>{if(d)$('ol'+k).innerHTML=outlineSvg(d,S0,'ols')});toast('Umriss eingeblendet')};
-  $('s-skip').onclick=()=>{cur.gave=true;renderAnswer(1)};
+  $('s-skip').onclick=()=>{if(cur.practice){Object.assign(cur,cur.saved);return renderAnswer(cur.sug0)}cur.gave=true;renderAnswer(1)};
+  if(cur.practice){$('s-skip').textContent='Zurück';$('s-py').textContent=cur.n.py;$('s-py').disabled=true}
   $('s-check').onclick=()=>{
     if(!cur.strokes.some(s=>s.length))return toast('Erst schreiben, dann prüfen');
     cur.check=chars.map((ch,k)=>cur.data[k]?checkChar(cur.strokes[k],cur.data[k],S0):null);
+    if(cur.practice)return renderAnswer(cur.sug0);
     cur.mist=cur.check.reduce((a,r)=>a+(r?r.issues.length:0),0);
     cur.check.forEach((r,k)=>{if(r){const ch=chars[k];S.mist[ch]=S.mist[ch]||[0,0];S.mist[ch][0]+=r.issues.length;S.mist[ch][1]++;S.mist[ch][2]=Date.now()}});
     save();renderAnswer(suggest());
@@ -570,11 +573,12 @@ function bindMine(){
   };
 }
 function renderAnswer(sug){
+  if(cur.sug0===undefined)cur.sug0=sug;else sug=cur.sug0;
   document.body.classList.remove('writing');
   const {n,c}=cur;const o=outcomes(c);const chars=(n.hz.match(CJK)||[]);
   const exs=(n.ex||[]).filter(e=>e&&e[0]);
   $('s-body').innerHTML=`<div class="ans"><div class="hz zh">${esc(n.hz)}</div><div class="py">${esc(n.py)}</div><div class="de">${esc(n.de)}</div>
-  ${c.dir===0?mineHtml():''}
+  ${c.dir===0?mineHtml():''}${c.dir===0&&S.set.write&&(n.hz.match(CJK)||[]).length?`<div class="again"><button class="btn2" id="s-again">✎ Nochmal zeichnen</button>${cur.practice?'<span class="mute">Übung – Bewertung unverändert</span>':''}</div>`:''}
   <div class="strokes" id="s-str"></div>
   ${exHtml(n)}
   ${tipHtml(n)}
@@ -582,6 +586,7 @@ function renderAnswer(sug){
   <div class="rate">${[1,2,3,4].map(g=>`<button class="r${g}${sug===g?' sug':''}" data-g="${g}">${['','Nochmal','Schwer','Gut','Einfach'][g]}<small>${fmtIvl(o[g])}</small></button>`).join('')}</div>`;
   document.querySelectorAll('.rate button').forEach(b=>b.onclick=()=>answer(+b.dataset.g,o));
   bindMine();bindEx();
+  if($('s-again'))$('s-again').onclick=()=>{cur.saved={strokes:cur.strokes,data:cur.data,check:cur.check,S:cur.S};cur.practice=true;renderWrite()};
   if(chars.length&&chars.length<=6)loadHW().then(HW=>{const box=$('s-str');if(!box)return;chars.forEach((ch,k)=>{const d=document.createElement('div');box.appendChild(d);const w=HW.create(d,ch,{width:76,height:76,padding:5,showOutline:true,strokeColor:css('--red'),outlineColor:css('--line'),strokeAnimationSpeed:1.2,delayBetweenStrokes:200,charDataLoader:loader});if(c.dir===1||cur.mist||cur.gave)setTimeout(()=>w.animateCharacter(),k*1200);d.onclick=()=>w.animateCharacter()})}).catch(()=>{});
   window.scrollTo(0,0);
 }
@@ -748,7 +753,7 @@ $('m-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const 
 $('m-reset').onclick=async()=>{if(!await ask('Wirklich den gesamten Fortschritt in der App löschen? Der Stand aus Anki bleibt erhalten.'))return;const now=Date.now();const c={};for(const k in S.cards)c[k]={_base:1,u:now};S={...S,cards:c,logDel:[...S.logDel,...S.log.map(l=>l[0]+'|'+l[1]+'|'+l[2])],log:[],mist:{},intro:{day:0,n:0,notes:[]}};save();dirty();drawMore();toast('Zurückgesetzt')};
 
 // ---------- Synchronisation über GitHub ----------
-const APPV='16.12. 10:40';
+const APPV='16.12. 10:50';
 const SKEY='hanzi-trainer-sync';
 let SY={};try{SY=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
 const saveSY=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}};
