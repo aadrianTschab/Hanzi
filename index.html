@@ -733,7 +733,7 @@ function drawBrowse(){
     if(!['Alle','neu','fällig','bearbeitet'].includes(bf.flag)&&!(n.flag||[]).includes(bf.flag))return;
     if(q&&!(n.hz.includes(q)||strip(n.py).replace(/\s/g,'').includes(qs.replace(/\s/g,''))||n.de.toLowerCase().includes(q)))return;
     res.push([i,n,cs])});
-  $('b-n').textContent=`${res.length} Vokabeln`;
+  {const zs=new Set();res.forEach(([,n])=>(n.hz.match(/[\u3400-\u9fff]/g)||[]).forEach(c=>zs.add(c)));$('b-n').textContent=`${res.length} Vokabeln · ${zs.size} verschiedene Zeichen`;}
   $('b-list').innerHTML=res.slice(0,bf.lim).map(([i,n,cs])=>{const rv=cs.filter(c=>c.st==='review');const nx=rv.length?Math.min(...rv.map(c=>c.due))-t:null;
     return `<button class="row" data-i="${i}"><span class="z zh">${esc(n.hz)}</span><span class="m"><b>${esc(n.py)}</b> ${esc(n.de)}</span><span class="s">${cs.every(c=>c.st==='new')?'neu':nx==null?'lernt':nx<=0?'fällig':'in '+nx+' T'}</span></button>`}).join('');
   $('b-more').style.display=res.length>bf.lim?'':'none';
@@ -853,7 +853,7 @@ $('m-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const 
 $('m-reset').onclick=async()=>{if(!await ask('Wirklich den gesamten Fortschritt in der App löschen? Der Stand aus Anki bleibt erhalten.'))return;const now=Date.now();const c={};for(const k in S.cards)c[k]={_base:1,u:now};S={...S,cards:c,logDel:[...S.logDel,...S.log.map(l=>l[0]+'|'+l[1]+'|'+l[2])],log:[],mist:{},intro:{day:0,n:0,notes:[]}};save();dirty();drawMore();toast('Zurückgesetzt')};
 
 // ---------- Synchronisation über GitHub ----------
-const APPV='16.12. 12:20';
+const APPV='16.12. 12:25';
 const SKEY='hanzi-trainer-sync';
 let SY={};try{SY=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
 const saveSY=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}};
