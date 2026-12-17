@@ -261,7 +261,7 @@ table.t th:first-child,table.t td:first-child{text-align:left}
 <div class="sw"><span><b>Pinyin bei Beispielsätzen sofort zeigen</b><br><span class="mute" style="font-size:13px">Aus: Pinyin erscheint erst nach Tipp auf „Pinyin“.</span></span><input type="checkbox" id="m-expy"></div>
 <div class="sw"><span><b>Versehentliche Punkte ignorieren</b><br><span class="mute" style="font-size:13px">Winzige Berührungen (kürzer als 2,5 % der Kästchenbreite) zählen nicht als Strich. Kurze Punkt-Striche wie in 小 bleiben erhalten.</span></span><input type="checkbox" id="m-dot"></div>
 <div class="sw"><span><b>Nur Apple Pencil</b><br><span class="mute" style="font-size:13px">Ein: nur der Stift schreibt, die Hand darf aufliegen. Aus: Finger und Stift.</span></span><input type="checkbox" id="m-penonly"></div>
-<div class="set"><label for="m-box">Kästchengröße</label><div style="display:flex;align-items:center;gap:12px"><input id="m-box" type="range" min="120" max="460" step="10" style="flex:1;accent-color:var(--red);padding:0;background:none;border:0"><span id="m-boxv" class="mute" style="width:4.5em;text-align:right"></span></div><span class="h">Bei mehreren Zeichen werden die Kästchen bei Bedarf kleiner, damit alle nebeneinander passen.</span></div>
+<div class="set"><label for="m-box">Kästchengröße</label><div style="display:flex;align-items:center;gap:12px"><input id="m-box" type="range" min="60" max="460" step="10" style="flex:1;accent-color:var(--red);padding:0;background:none;border:0"><span id="m-boxv" class="mute" style="width:4.5em;text-align:right"></span></div><span class="h">Bei mehreren Zeichen werden die Kästchen bei Bedarf kleiner, damit alle nebeneinander passen.</span></div>
 <div class="set"><label for="m-grid">Hilfsmuster im Kästchen</label><div style="display:flex;align-items:center;gap:12px"><select id="m-grid" style="flex:1"></select><div id="m-gridprev" style="width:64px;height:64px;border:2px solid var(--line);border-radius:10px;background:var(--bg) no-repeat center/100% 100%;flex:none"></div></div></div>
 <div class="set"><label for="m-pen">Strichstärke</label><div style="display:flex;align-items:center;gap:12px"><input id="m-pen" type="range" min="2" max="14" step="1" style="flex:1;accent-color:var(--red);padding:0;background:none;border:0"><svg id="m-penprev" width="90" height="36" viewBox="0 0 90 36"><path d="M8 26 C 30 6, 55 30, 82 10" fill="none" stroke="var(--red)" stroke-linecap="round"/></svg></div></div>
 <h3>Aussprache</h3>
@@ -595,7 +595,7 @@ function renderWrite(){
   if(!write){$('s-show').onclick=()=>renderAnswer(null);return}
   const wrap=$('s-boxes');const avail=Math.min(wrap.clientWidth||340,728);
   const per=chars.length<=2?Math.max(1,chars.length):chars.length<=4?chars.length:4;
-  const S0=Math.max(90,Math.min(S.set.box,Math.floor((avail-(per-1)*8)/per)-4));
+  const S0=Math.max(56,Math.min(S.set.box,Math.floor((avail-(per-1)*8)/per)-4));
   cur.S=S0;cur.strokes=chars.map(()=>[]);cur.data=chars.map(()=>null);let lastBox=0;
   wrap.innerHTML=chars.map((ch,k)=>`<div class="box" id="bx${k}" style="width:${S0+4}px;height:${S0+4}px;background-image:${gridBg()}"><div class="ol" id="ol${k}"></div><canvas id="cv${k}" width="${S0}" height="${S0}" style="position:absolute;left:0;top:0;width:${S0}px;height:${S0}px"></canvas></div>`).join('');
   const ink=css('--red'),dpr=window.devicePixelRatio||1;
@@ -883,7 +883,7 @@ $('m-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const 
 $('m-reset').onclick=async()=>{if(!await ask('Wirklich den gesamten Fortschritt in der App löschen? Der Stand aus Anki bleibt erhalten.'))return;const now=Date.now();const c={};for(const k in S.cards)c[k]={_base:1,u:now};S={...S,cards:c,logDel:[...S.logDel,...S.log.map(l=>l[0]+'|'+l[1]+'|'+l[2])],log:[],mist:{},intro:{day:0,n:0,notes:[]}};save();dirty();drawMore();toast('Zurückgesetzt')};
 
 // ---------- Synchronisation über GitHub ----------
-const APPV='16.12. 18:30';
+const APPV='17.12. 16:15';
 const SKEY='hanzi-trainer-sync';
 let SY={};try{SY=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
 const saveSY=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}};
