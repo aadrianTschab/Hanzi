@@ -883,7 +883,7 @@ $('m-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const 
 $('m-reset').onclick=async()=>{if(!await ask('Wirklich den gesamten Fortschritt in der App löschen? Der Stand aus Anki bleibt erhalten.'))return;const now=Date.now();const c={};for(const k in S.cards)c[k]={_base:1,u:now};S={...S,cards:c,logDel:[...S.logDel,...S.log.map(l=>l[0]+'|'+l[1]+'|'+l[2])],log:[],mist:{},intro:{day:0,n:0,notes:[]}};save();dirty();drawMore();toast('Zurückgesetzt')};
 
 // ---------- Synchronisation über GitHub ----------
-const APPV='17.12. 16:15';
+const APPV='18.12. 12:30';
 const SKEY='hanzi-trainer-sync';
 let SY={};try{SY=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
 const saveSY=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}};
@@ -922,6 +922,29 @@ function mergeIn(R){
   for(const ch in R.mist||{}){const a=S.mist[ch],b=R.mist[ch];S.mist[ch]=!a?b:((b[2]||0)>(a[2]||0)?b:a)}
   const ri=R.intro;if(ri&&ri.day===S.intro.day){S.intro={day:ri.day,n:Math.max(ri.n,S.intro.n),notes:[...new Set([...S.intro.notes,...ri.notes])]}}else if(ri&&ri.day>S.intro.day)S.intro=ri;
 }
+// Öffentlicher Kurzstatus für das Widget: nur Zahlen, keine Vokabeln
+function statusObj(){
+  const t=today(),N=31,mk=()=>({dueBy:Array(N).fill(0),learn:0,newAvail:0,newToday:0});
+  const all=mk(),per={};DECKS.forEach(d=>per[d]=mk());
+  for(let i=0;i<BASE.length;i++){const c=card(i),d=per[NOTES[c.n].deck];
+    for(const x of [all,d]){if(c.st==='review'){const k=Math.max(0,c.due-t);for(let j=k;j<N;j++)x.dueBy[j]++}else if(c.st==='new')x.newAvail++;else x.learn++}}
+  all.newToday=counts().nw;DECKS.forEach(d=>per[d].newToday=counts(d).nw);
+  const L=allLog(),byDay=new Set(L.map(l=>dayOf(l[1]*1000)));let streak=0;for(let d=byDay.has(t)?t:t-1;byDay.has(d);d--)streak++;
+  return {v:1,updated:Date.now(),day:t,dayStart:dayStart(t),newLimit:S.set.newPerDay,doneToday:L.filter(l=>dayOf(l[1]*1000)===t&&l[2]>0).length,streak,...all,decks:per};
+}
+async function pushStatus(){
+  const repo=SY.repo.split('/')[0]+'/hanzi-status',url=`https://api.github.com/repos/${repo}/contents/status.json`;
+  try{
+    const g=await fetch(url+'?t='+Date.now(),{headers:ghH(),cache:'no-store'});
+    if(g.status!==200&&g.status!==404)throw new Error(g.status);
+    if(g.status===404){const rr=await fetch(`https://api.github.com/repos/${repo}`,{headers:ghH()});if(!rr.ok){SY.stErr='Repository hanzi-status fehlt oder Token ohne Zugriff';return}}
+    const sha=g.status===200?(await g.json()).sha:undefined;
+    const body={message:'Status',content:b64e(JSON.stringify(statusObj()))};if(sha)body.sha=sha;
+    const p=await fetch(url,{method:'PUT',headers:{...ghH(),'Content-Type':'application/json'},body:JSON.stringify(body)});
+    SY.stErr=p.ok?'':(p.status===403||p.status===404?'Token darf hanzi-status nicht beschreiben':'Status-Fehler '+p.status);
+  }catch(e){SY.stErr='Status nicht gesendet'}
+  saveSY();
+}
 async function sync(quiet){
   if(!SY.tok||!SY.repo||syncing)return;
   syncing=true;setSyncSt('Synchronisiere …');
@@ -933,6 +956,7 @@ async function sync(quiet){
       if(ns){SY.sha=ns;SY.last=Date.now();SY.dirty=false;SY.err='';saveSY();break}
       if(tries===2)throw new Error('Konflikt – bitte nochmal versuchen');
     }
+    await pushStatus();
     if(!quiet)toast('Synchronisiert ✓');
     if($('v-home').style.display!=='none')drawHome();
   }catch(e){SY.err=e.message||'Keine Verbindung';saveSY();if(!quiet)toast(SY.err)}
@@ -942,7 +966,7 @@ function setSyncSt(t){const el=$('sy-st');if(el)el.textContent=t}
 function drawSync(){
   const on=!!(SY.tok&&SY.repo);$('sy-off').style.display=on?'none':'';$('sy-on').style.display=on?'':'none';
   if(!on){$('sy-repo').value=SY.repo||'aadrianTschab/hanzi-daten';return}
-  setSyncSt(syncing?'Synchronisiere …':SY.err?'⚠ '+SY.err:SY.last?`Verbunden mit ${SY.repo} · zuletzt ${new Date(SY.last).toLocaleString('de-AT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${Object.keys(S.cards).length} Kartenstände, ${S.log.length} Wiederholungen in der App`:'Verbunden, noch nicht synchronisiert');
+  setSyncSt(syncing?'Synchronisiere …':SY.err?'⚠ '+SY.err:SY.last?`Verbunden mit ${SY.repo} · zuletzt ${new Date(SY.last).toLocaleString('de-AT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${Object.keys(S.cards).length} Kartenstände, ${S.log.length} Wiederholungen in der App · Widget: ${SY.stErr?'⚠ '+SY.stErr:'aktuell'}`:'Verbunden, noch nicht synchronisiert');
 }
 $('sy-con').onclick=async()=>{const repo=$('sy-repo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,''),tok=$('sy-tok').value.trim();if(!/^[\w.-]+\/[\w.-]+$/.test(repo))return toast('Repository als Name/Repo angeben');if(!tok)return toast('Token fehlt');SY={repo,tok};saveSY();$('sy-tok').value='';drawSync();await sync(false)};
 $('sy-now').onclick=()=>sync(false);
